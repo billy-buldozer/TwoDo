@@ -64,7 +64,8 @@ async def _ensure_new_columns(conn) -> None:
     ]
     for table, col, col_def in alters:
         try:
-            await conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {col_def}"))
+            async with conn.begin_nested():
+                await conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {col_def}"))
         except Exception:
             pass
 
