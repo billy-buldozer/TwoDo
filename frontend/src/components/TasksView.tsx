@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { tasksApi } from '../lib/api';
-import { toLocalDateISO } from '../lib/pastels';
+import { pluralPl, pluralWord, toLocalDateISO } from '../lib/pastels';
 import type { TaskItem, User, Visibility } from '../types';
 import { BottomSearchFab, ProgressRing, ViewHeader } from './PlanawayUI';
 
@@ -301,7 +301,7 @@ export function TasksView({
           <p className="text-xs font-medium text-[#6B7280]">
             {leftCount === 0 && totalCount > 0
               ? 'Wszystko zrobione!'
-              : `Pozostało ${leftCount} zadań${mode === 'daily' ? ` na ${selectedDayTitle.toLowerCase()}` : ''}.`}
+              : `${pluralWord(leftCount, 'Pozostało', 'Pozostały', 'Pozostało')} ${pluralPl(leftCount, 'zadanie', 'zadania', 'zadań')}${mode === 'daily' ? ` na ${selectedDayTitle.toLowerCase()}` : ''}.`}
           </p>
           <div className="h-1.5 rounded-full bg-[#E5EAF4] overflow-hidden">
             <div
@@ -379,7 +379,7 @@ export function TasksView({
                   {(t.subtasks.length > 0 || t.notes) && (
                     <p className="text-[11px] text-[#6B7280] mt-0.5 truncate">
                       {t.subtasks.length > 0
-                        ? `${t.subtasks.filter((s) => s.done).length}/${t.subtasks.length} podzadań`
+                        ? `${t.subtasks.filter((s) => s.done).length}/${t.subtasks.length} ${pluralWord(t.subtasks.length, 'podzadanie', 'podzadania', 'podzadań')}`
                         : t.notes}
                     </p>
                   )}
@@ -564,7 +564,9 @@ export function TasksView({
                 <Check className="w-6 h-6 stroke-[2.5]" />
               </div>
               <div>
-                <p className="text-base font-bold text-[#111827]">{completedHistory.length} ukończonych zadań</p>
+                <p className="text-base font-bold text-[#111827]">
+                  {pluralPl(completedHistory.length, 'ukończone zadanie', 'ukończone zadania', 'ukończonych zadań')}
+                </p>
                 <p className="text-xs text-[#6B7280]">Świetna robota — utrzymaj tempo!</p>
               </div>
             </div>

@@ -1,6 +1,7 @@
 import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Check, ExternalLink, Gift, History, Hourglass, ImagePlus, LayoutGrid, List, MoreHorizontal, Trash2, X } from 'lucide-react';
 import { wishlistApi } from '../lib/api';
+import { pluralPl } from '../lib/pastels';
 import type { User, Visibility, WishlistItem } from '../types';
 import { BottomSearchFab, ViewHeader } from './PlanawayUI';
 
@@ -426,7 +427,9 @@ export function WishlistView({ listId, listTitle, items, user, partner, onRefres
                 <Check className="w-6 h-6 stroke-[2.5]" />
               </div>
               <div>
-                <p className="text-base font-bold text-[#111827]">{completedItems.length} spełnionych życzeń</p>
+                <p className="text-base font-bold text-[#111827]">
+                  {pluralPl(completedItems.length, 'spełnione życzenie', 'spełnione życzenia', 'spełnionych życzeń')}
+                </p>
                 {spentSummary.length > 0 && (
                   <p className="text-xs font-semibold text-[#3B6EF6]">
                     Wydano: {spentSummary.map(([cur, sum]) => `${sum.toFixed(0)} ${cur}`).join(' • ')}

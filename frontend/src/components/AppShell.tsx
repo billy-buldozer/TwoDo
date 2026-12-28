@@ -35,7 +35,7 @@ import {
   watchlistApi,
   wishlistApi,
 } from '../lib/api';
-import { formatTimeLocal, getPwrWeekForDate, toLocalDateISO } from '../lib/pastels';
+import { formatTimeLocal, getPwrWeekForDate, pluralPl, toLocalDateISO } from '../lib/pastels';
 import { applyGlobalTheme, getAccentCssVars, ICON_MAP, type ListTemplate } from '../lib/theme';
 import type {
   BookItem,
@@ -268,7 +268,10 @@ export function AppShell({
           };
         }
         case 'events':
-          return { subtitle: `${todayEvents.length} wydarzeń dziś`, pct: todayEvents.length > 0 ? 100 : 0 };
+          return {
+            subtitle: `${pluralPl(todayEvents.length, 'wydarzenie', 'wydarzenia', 'wydarzeń')} dziś`,
+            pct: todayEvents.length > 0 ? 100 : 0,
+          };
         case 'habits': {
           const scoped = scopeByList(habits, list);
           const done = scoped.filter((h) => (h.my_week[todayISO] ?? 0) >= h.target_value).length;
@@ -284,15 +287,20 @@ export function AppShell({
             ? Math.round(scoped.reduce((acc, r) => acc + r.progress, 0) / scoped.length)
             : 0;
           return {
-            subtitle: scoped.length ? `${achieved} osiągnięte • ${scoped.length} celów` : 'Dodaj postanowienia',
+            subtitle: scoped.length
+              ? `${pluralPl(achieved, 'osiągnięty', 'osiągnięte', 'osiągniętych')} • ${pluralPl(scoped.length, 'cel', 'cele', 'celów')}`
+              : 'Dodaj postanowienia',
             pct: avg,
           };
         }
         case 'groceries': {
           const scoped = scopeByList(groceries, list);
           const checked = scoped.filter((g) => g.checked).length;
+          const left = scoped.length - checked;
           return {
-            subtitle: scoped.length ? `${scoped.length - checked} do kupienia` : 'Koszyk jest pusty',
+            subtitle: scoped.length
+              ? `${pluralPl(left, 'produkt', 'produkty', 'produktów')} do kupienia`
+              : 'Koszyk jest pusty',
             pct: scoped.length ? Math.round((checked / scoped.length) * 100) : 0,
           };
         }
@@ -300,15 +308,20 @@ export function AppShell({
           const scoped = scopeByList(books, list);
           const finished = scoped.filter((b) => b.status === 'finished').length;
           return {
-            subtitle: scoped.length ? `${scoped.length} książek • ${finished} przeczytanych` : 'Pusta biblioteczka',
+            subtitle: scoped.length
+              ? `${pluralPl(scoped.length, 'książka', 'książki', 'książek')} • ${pluralPl(finished, 'przeczytana', 'przeczytane', 'przeczytanych')}`
+              : 'Pusta biblioteczka',
             pct: scoped.length ? Math.round((finished / scoped.length) * 100) : 0,
           };
         }
         case 'watchlist': {
           const scoped = scopeByList(watchlist, list);
           const finished = scoped.filter((w) => w.status === 'finished').length;
+          const left = scoped.length - finished;
           return {
-            subtitle: scoped.length ? `${scoped.length - finished} do obejrzenia` : 'Brak filmów i seriali',
+            subtitle: scoped.length
+              ? `${pluralPl(left, 'tytuł', 'tytuły', 'tytułów')} do obejrzenia`
+              : 'Brak filmów i seriali',
             pct: scoped.length ? Math.round((finished / scoped.length) * 100) : 0,
           };
         }
@@ -316,7 +329,9 @@ export function AppShell({
           const scoped = scopeByList(wishlist, list);
           const done = scoped.filter((w) => w.completed).length;
           return {
-            subtitle: scoped.length ? `${scoped.length - done} życzeń` : 'Dodaj wymarzone rzeczy',
+            subtitle: scoped.length
+              ? pluralPl(scoped.length - done, 'życzenie', 'życzenia', 'życzeń')
+              : 'Dodaj wymarzone rzeczy',
             pct: scoped.length ? Math.round((done / scoped.length) * 100) : 0,
           };
         }
@@ -331,11 +346,14 @@ export function AppShell({
         }
         case 'notes': {
           const scoped = scopeByList(notes, list);
-          return { subtitle: `${scoped.length} notatek`, pct: scoped.length > 0 ? 100 : 0 };
+          return {
+            subtitle: pluralPl(scoped.length, 'notatka', 'notatki', 'notatek'),
+            pct: scoped.length > 0 ? 100 : 0,
+          };
         }
         case 'journal':
           return {
-            subtitle: `${journalEntries.length} zapisanych dni`,
+            subtitle: pluralPl(journalEntries.length, 'zapisany dzień', 'zapisane dni', 'zapisanych dni'),
             pct: journalEntries.some((j) => j.entry_date === todayISO) ? 100 : 0,
           };
         case 'questions': {
@@ -350,7 +368,7 @@ export function AppShell({
           const open = pwrItems.filter((p) => !p.completed).length;
           const done = pwrItems.length - open;
           return {
-            subtitle: `Tydzień ${pwrWeek} • ${open} terminów`,
+            subtitle: `Tydzień ${pwrWeek} • ${pluralPl(open, 'termin', 'terminy', 'terminów')}`,
             pct: pwrItems.length ? Math.round((done / pwrItems.length) * 100) : 0,
           };
         }
@@ -358,7 +376,9 @@ export function AppShell({
           const scoped = scopeByList(dateIdeas, list);
           const done = scoped.filter((d) => d.completed).length;
           return {
-            subtitle: scoped.length ? `${scoped.length - done} pomysłów • ${done} zrobionych` : 'Dodaj pomysły na randki',
+            subtitle: scoped.length
+              ? `${pluralPl(scoped.length - done, 'pomysł', 'pomysły', 'pomysłów')} • ${pluralPl(done, 'zrobiony', 'zrobione', 'zrobionych')}`
+              : 'Dodaj pomysły na randki',
             pct: scoped.length ? Math.round((done / scoped.length) * 100) : 0,
           };
         }
@@ -374,7 +394,7 @@ export function AppShell({
         }
         case 'couple':
           return {
-            subtitle: `${daysTogether} dni razem 💕 • ${milestones.length} ważnych dat`,
+            subtitle: `${pluralPl(daysTogether, 'dzień', 'dni', 'dni')} razem 💕 • ${pluralPl(milestones.length, 'ważna data', 'ważne daty', 'ważnych dat')}`,
             pct: 100,
           };
       }
@@ -573,7 +593,9 @@ export function AppShell({
         {list.kind === 'couple' && (
           <div className="rounded-2xl bg-[#EBF2FF] p-3.5 flex items-center justify-between gap-3">
             <div>
-              <p className="text-2xl font-extrabold text-[#111827] leading-none">{daysTogether} dni razem 💕</p>
+              <p className="text-2xl font-extrabold text-[#111827] leading-none">
+                {pluralPl(daysTogether, 'dzień', 'dni', 'dni')} razem 💕
+              </p>
               <p className="text-[11px] font-medium text-[#6B7280] mt-1">
                 Od {me.couple.relationship_start_date}
               </p>

@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { calendarApi } from '../lib/api';
-import { formatTimeLocal, getPwrWeekForDate, toLocalDateISO } from '../lib/pastels';
+import { formatTimeLocal, getPwrWeekForDate, pluralPl, toLocalDateISO } from '../lib/pastels';
 import type { CalendarEvent, CoupleSettings, EventCategory, FreeSlot, RecurrenceType, Visibility } from '../types';
 import { BottomSearchFab, ViewHeader } from './PlanawayUI';
 
@@ -318,7 +318,7 @@ export function CalendarView({
           <p className="text-xs font-medium text-[#6B7280] capitalize">{formattedFullDate}</p>
         </div>
         <span className="px-3 py-1 rounded-full bg-[#DCE8FD] text-[#2554D6] text-xs font-semibold">
-          {dayEvents.length} {dayEvents.length === 1 ? 'wydarzenie' : 'wydarzeń'}
+          {pluralPl(dayEvents.length, 'wydarzenie', 'wydarzenia', 'wydarzeń')}
         </span>
       </div>
 

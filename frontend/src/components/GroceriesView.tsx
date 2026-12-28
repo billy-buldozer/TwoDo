@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Check, History, MoreHorizontal, RotateCcw, Trash2, X } from 'lucide-react';
 import { groceriesApi } from '../lib/api';
-import { GROCERY_CATEGORIES } from '../lib/pastels';
+import { GROCERY_CATEGORIES, pluralPl } from '../lib/pastels';
 import type { GroceryItem, User, Visibility } from '../types';
 import { BottomSearchFab, ViewHeader } from './PlanawayUI';
 
@@ -144,11 +144,15 @@ export function GroceriesView({
       {/* Summary Banner */}
       <div className="ios-inset rounded-[22px] p-4 flex items-center justify-between gap-3">
         <div>
-          <p className="text-base font-bold text-[#111827]">{unchecked.length} produktów do kupienia</p>
+          <p className="text-base font-bold text-[#111827]">
+            {pluralPl(unchecked.length, 'produkt', 'produkty', 'produktów')} do kupienia
+          </p>
           <p className="text-xs text-[#6B7280]">
             {partnerOnline && partner
               ? `🟢 ${partner.display_name} widzi zmiany na żywo`
-              : 'Synchronizacja live przez WebSocket'}
+              : checked.length > 0
+                ? `${pluralPl(checked.length, 'produkt', 'produkty', 'produktów')} już w koszyku`
+                : 'Wspólna lista na zakupy'}
           </p>
         </div>
         {checked.length > 0 && (
@@ -347,7 +351,9 @@ export function GroceriesView({
                 <Check className="w-5 h-5 stroke-[2.5]" />
               </div>
               <div>
-                <p className="text-sm font-bold text-[#111827]">{checked.length} produktów w koszyku</p>
+                <p className="text-sm font-bold text-[#111827]">
+                  {pluralPl(checked.length, 'produkt', 'produkty', 'produktów')} w koszyku
+                </p>
                 <p className="text-xs text-[#6B7280]">Kliknij ikonę powrotu, aby dodać produkt ponownie.</p>
               </div>
             </div>

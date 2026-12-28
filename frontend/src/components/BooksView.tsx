@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { BookOpen, Bookmark, Check, MoreHorizontal, Pause, Shuffle, Trash2, X } from 'lucide-react';
 import { booksApi } from '../lib/api';
+import { pluralPl } from '../lib/pastels';
 import type { BookItem, BookStatus, Visibility } from '../types';
 import { BottomSearchFab, SpinWheelModal, ViewHeader } from './PlanawayUI';
 
@@ -149,7 +150,7 @@ export function BooksView({ listId, listTitle, books, onRefresh, onBack, onEditL
         <div className="flex items-start justify-between">
           <div>
             <h2 className="text-lg font-bold text-[#111827]">Wasza Biblioteczka</h2>
-            <p className="text-xs text-[#6B7280]">{books.length} książek na półkach</p>
+            <p className="text-xs text-[#6B7280]">{pluralPl(books.length, 'książka', 'książki', 'książek')} na półkach</p>
           </div>
           <span className="text-3xl font-extrabold text-[#3B6EF6] leading-none">{books.length}</span>
         </div>
@@ -274,7 +275,7 @@ export function BooksView({ listId, listTitle, books, onRefresh, onBack, onEditL
       {showWheel && (
         <SpinWheelModal
           title="Wybierz kolejną książkę"
-          subtitle={`Półka Do przeczytania • ${toReadBooks.length || books.length} książek`}
+          subtitle={`Półka Do przeczytania • ${pluralPl(toReadBooks.length || books.length, 'książka', 'książki', 'książek')}`}
           options={(toReadBooks.length > 0 ? toReadBooks : books).map((b) => ({
             id: b.id,
             label: b.title,

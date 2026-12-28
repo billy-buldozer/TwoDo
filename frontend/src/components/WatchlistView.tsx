@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Check, Clapperboard, Film, MoreHorizontal, Play, Shuffle, Star, Trash2, Tv, X } from 'lucide-react';
 import { watchlistApi } from '../lib/api';
+import { pluralPl } from '../lib/pastels';
 import type { MediaType, Visibility, WatchItem, WatchStatus } from '../types';
 import { BottomSearchFab, ProgressRing, SpinWheelModal, ViewHeader } from './PlanawayUI';
 
@@ -162,7 +163,9 @@ export function WatchlistView({ listId, listTitle, items, onRefresh, onBack, onE
           <Play className="w-5 h-5 fill-[#3B6EF6] text-[#3B6EF6] ml-0.5" />
         </ProgressRing>
         <div className="flex-1 min-w-0 space-y-1.5">
-          <p className="text-[15px] font-bold text-[#111827]">{watchingCount} tytułów w trakcie</p>
+          <p className="text-[15px] font-bold text-[#111827]">
+            {pluralPl(watchingCount, 'tytuł', 'tytuły', 'tytułów')} w trakcie
+          </p>
           <p className="text-xs text-[#6B7280]">
             {watchedParts} z {totalParts} śledzonych części obejrzane.
           </p>
@@ -170,8 +173,8 @@ export function WatchlistView({ listId, listTitle, items, onRefresh, onBack, onE
             <div className="h-full rounded-full bg-[#3B6EF6]" style={{ width: `${progressPct}%` }} />
           </div>
           <div className="flex items-center gap-3 text-[11px] font-semibold text-[#6B7280] pt-0.5">
-            <span>🎞 {moviesCount} Filmy</span>
-            <span>📺 {tvCount} Seriale</span>
+            <span>🎞 {pluralPl(moviesCount, 'Film', 'Filmy', 'Filmów')}</span>
+            <span>📺 {pluralPl(tvCount, 'Serial', 'Seriale', 'Seriali')}</span>
             <span className="text-[#3B6EF6]">▶ {watchingCount} Oglądam</span>
           </div>
         </div>
@@ -377,7 +380,7 @@ export function WatchlistView({ listId, listTitle, items, onRefresh, onBack, onE
       {showWheel && (
         <SpinWheelModal
           title="Co obejrzymy?"
-          subtitle={`Wasza lista • ${wheelCandidates.length} tytułów`}
+          subtitle={`Wasza lista • ${pluralPl(wheelCandidates.length, 'tytuł', 'tytuły', 'tytułów')}`}
           options={wheelCandidates.map((i) => ({
             id: i.id,
             label: i.title,

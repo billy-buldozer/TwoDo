@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Check, Compass, MapPin, MoreHorizontal, Shuffle, Sparkles, Trash2, X } from 'lucide-react';
 import { datesApi } from '../lib/api';
+import { pluralPl } from '../lib/pastels';
 import type { DateBudget, DateIdea, DateKind } from '../types';
 import { BottomSearchFab, ProgressRing, SpinWheelModal, ViewHeader } from './PlanawayUI';
 
@@ -132,7 +133,7 @@ export function DatesView({ listId, listTitle, items, onRefresh, onBack, onEditL
             {doneCount} z {items.length} zrealizowanych
           </p>
           <p className="text-xs text-[#6B7280]">
-            {wheelCandidates.length} pomysłów czeka na wspólną przygodę!
+            {pluralPl(wheelCandidates.length, 'pomysł czeka', 'pomysły czekają', 'pomysłów czeka')} na wspólną przygodę!
           </p>
           <div className="h-1.5 rounded-full bg-[#E5EAF4] overflow-hidden">
             <div className="h-full rounded-full bg-[#3B6EF6]" style={{ width: `${pct}%` }} />
@@ -227,7 +228,7 @@ export function DatesView({ listId, listTitle, items, onRefresh, onBack, onEditL
       {showWheel && (
         <SpinWheelModal
           title="Wylosuj naszą randkę"
-          subtitle={`W puli • ${wheelCandidates.length} pomysłów`}
+          subtitle={`W puli • ${pluralPl(wheelCandidates.length, 'pomysł', 'pomysły', 'pomysłów')}`}
           options={wheelCandidates.map((d) => ({
             id: d.id,
             label: d.title,

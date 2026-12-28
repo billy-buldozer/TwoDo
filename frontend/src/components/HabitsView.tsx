@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { habitsApi, resolutionsApi } from '../lib/api';
-import { toLocalDateISO } from '../lib/pastels';
+import { pluralPl, toLocalDateISO } from '../lib/pastels';
 import type { HabitItem, HabitKind, HabitStats, ResolutionItem, User, Visibility } from '../types';
 import { BottomSearchFab, ProgressRing, ViewHeader } from './PlanawayUI';
 
@@ -253,7 +253,7 @@ export function HabitsView({
                 {doneToday} z {habits.length} ukończonych
               </p>
               <p className="text-xs text-[#6B7280]">
-                {Math.max(0, habits.length - doneToday)} nawyków zostało na dziś.
+                {pluralPl(Math.max(0, habits.length - doneToday), 'nawyk został', 'nawyki zostały', 'nawyków zostało')} na dziś.
               </p>
               <div className="h-1.5 rounded-full bg-[#E5EAF4] overflow-hidden">
                 <div className="h-full rounded-full bg-[#3B6EF6] transition-all" style={{ width: `${habitsPct}%` }} />
@@ -378,7 +378,7 @@ export function HabitsView({
                     {h.visibility === 'shared' && partner && (
                       <div className="flex items-center justify-between text-[11px] font-medium text-[#6B7280] pt-1 border-t border-slate-100">
                         <span>
-                          {partner.avatar_emoji} {partner.display_name}: seria {h.partner_streak} dni
+                          {partner.avatar_emoji} {partner.display_name}: seria {pluralPl(h.partner_streak, 'dzień', 'dni', 'dni')}
                         </span>
                         <span className="font-semibold text-[#3B6EF6]">
                           {(h.partner_week[todayISO] ?? 0) >= h.target_value ? '✓ Dziś zrobione' : 'Czeka na dziś'}
@@ -635,7 +635,8 @@ export function HabitsView({
                   </ProgressRing>
                   <p className="text-base font-bold text-[#111827]">Konsekwencja wygrywa</p>
                   <p className="text-xs text-[#6B7280]">
-                    Łącznie {stats?.total_checkins ?? 0} check-inów • Najlepsza seria: {stats?.best_streak ?? 0} dni
+                    Łącznie {pluralPl(stats?.total_checkins ?? 0, 'check-in', 'check-iny', 'check-inów')} • Najlepsza seria:{' '}
+                    {pluralPl(stats?.best_streak ?? 0, 'dzień', 'dni', 'dni')}
                   </p>
                 </div>
 

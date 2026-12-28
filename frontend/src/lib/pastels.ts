@@ -133,3 +133,17 @@ export function getPwrWeekInfo(
 export function getPwrWeekForDate(target: Date, semesterStart: string, oddFirst: boolean): 'TN' | 'TP' {
   return getPwrWeekInfo(target, semesterStart, oddFirst).code;
 }
+
+/** Polish grammatical pluralization: 1 -> one, 2-4 (except 12-14) -> few, 0/5+ -> many. */
+export function pluralWord(count: number, one: string, few: string, many: string): string {
+  const n = Math.abs(Math.trunc(count));
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (n === 1) return one;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+  return many;
+}
+
+export function pluralPl(count: number, one: string, few: string, many: string): string {
+  return `${count} ${pluralWord(count, one, few, many)}`;
+}

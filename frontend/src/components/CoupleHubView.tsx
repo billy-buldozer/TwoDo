@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Check, Heart, MoreHorizontal, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { milestonesApi } from '../lib/api';
-import { toLocalDateISO } from '../lib/pastels';
+import { pluralPl, pluralWord, toLocalDateISO } from '../lib/pastels';
 import type { CoupleMilestone, CoupleSettings, User } from '../types';
 import { ViewHeader } from './PlanawayUI';
 
@@ -124,7 +124,7 @@ export function CoupleHubView({
           </p>
           <p className="text-5xl font-extrabold text-[#111827] tracking-tight mt-1">{daysTogether}</p>
           <p className="font-editorial italic text-xl text-[#6B7280]">
-            dni razem
+            {pluralWord(daysTogether, 'dzień', 'dni', 'dni')} razem
             {yearsTogether > 0 ? ` (${yearsTogether} r. i ${monthsRemainder} mies.)` : ''}
           </p>
         </div>
@@ -166,8 +166,8 @@ export function CoupleHubView({
               diff === 0
                 ? 'DZIŚ! 🎉'
                 : diff > 0
-                  ? `Za ${diff} dni`
-                  : `${Math.abs(diff)} dni temu`;
+                  ? `Za ${pluralPl(diff, 'dzień', 'dni', 'dni')}`
+                  : `${pluralPl(Math.abs(diff), 'dzień', 'dni', 'dni')} temu`;
 
             return (
               <div
