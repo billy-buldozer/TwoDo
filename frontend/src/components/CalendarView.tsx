@@ -92,8 +92,9 @@ export function CalendarView({
   const [saving, setSaving] = useState(false);
 
   const loadMonthData = useCallback(async () => {
-    const start = toLocalDateISO(new Date(cursorMonth.year, cursorMonth.month, 1));
-    const end = toLocalDateISO(new Date(cursorMonth.year, cursorMonth.month + 1, 0));
+    // Pad by +/-7 days so week-strip days across month boundaries also load events and dots
+    const start = toLocalDateISO(new Date(cursorMonth.year, cursorMonth.month, -6));
+    const end = toLocalDateISO(new Date(cursorMonth.year, cursorMonth.month + 1, 7));
     try {
       const [evs, slots] = await Promise.all([
         calendarApi.list(start, end),
@@ -126,7 +127,7 @@ export function CalendarView({
   const eventsByDate = useMemo(() => {
     const map: Record<string, CalendarEvent[]> = {};
     for (const ev of events) {
-      const d = ev.occurrence_date ?? toLocalDateISO(new Date(ev.start_at));
+      const d = toLocalDateISO(new Date(ev.start_at));
       if (!map[d]) map[d] = [];
       map[d].push(ev);
     }
@@ -134,7 +135,9 @@ export function CalendarView({
   }, [events]);
 
   const dayEvents = useMemo(() => {
-    const list = (eventsByDate[selectedDate] ?? []).slice().sort((a, b) => a.start_at.localeCompare(b.start_at));
+    const list = (eventsByDate[selectedDate] ?? [])
+      .slice()
+      .sort((a, b) => Number(b.all_day) - Number(a.all_day) || a.start_at.localeCompare(b.start_at));
     if (!search.trim()) return list;
     return list.filter((e) => e.title.toLowerCase().includes(search.trim().toLowerCase()));
   }, [eventsByDate, selectedDate, search]);
@@ -188,7 +191,7 @@ export function CalendarView({
   const openEditModal = (ev: CalendarEvent) => {
     setEditing(ev);
     setTitle(ev.title);
-    setDateStr(ev.occurrence_date ?? toLocalDateISO(new Date(ev.start_at)));
+    setDateStr(toLocalDateISO(new Date(ev.start_at)));
     setStartTime(formatTimeLocal(ev.start_at));
     setEndTime(formatTimeLocal(ev.end_at));
     setAllDay(ev.all_day);
@@ -209,7 +212,7 @@ export function CalendarView({
         ? new Date(`${dateStr}T00:00:00`).toISOString()
         : new Date(`${dateStr}T${startTime}:00`).toISOString();
       const endIso = allDay
-        ? new Date(`${dateStr}T23:59:00`).toISOString()
+        ? new Date(`${dateStr}T23:59:59`).toISOString()
         : new Date(`${dateStr}T${endTime}:00`).toISOString();
 
       const payload = {

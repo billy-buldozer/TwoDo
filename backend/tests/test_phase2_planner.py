@@ -140,3 +140,27 @@ def test_calendar_recurrence_and_couple_free_slots(tokens_and_client):
     slots = c.get("/api/calendar/free-slots?date=2026-12-28&tz_offset_minutes=60", headers=partner_h).json()
     pairs = [(s["start_time"], s["end_time"]) for s in slots]
     assert pairs == [("08:00", "10:00"), ("12:00", "15:00"), ("17:00", "22:00")]
+
+    # All-day event created in CET (+01:00) -> 2026-12-27T23:00:00Z must stay on 2026-12-28, NOT shift to Dec 27
+    allday = c.post(
+        "/api/calendar/events",
+        json={
+            "title": "Rocznica całodniowa",
+            "visibility": "shared",
+            "category": "birthday",
+            "color": "blush",
+            "start_at": "2026-12-27T23:00:00.000Z",
+            "end_at": "2026-12-28T22:59:59.000Z",
+            "all_day": True,
+            "recurrence": "none",
+        },
+        headers=dev_h,
+    )
+    assert allday.status_code == 201
+    assert allday.json()["occurrence_date"] == "2026-12-28"
+
+    dec28 = c.get("/api/calendar/events?start=2026-12-28&end=2026-12-28", headers=partner_h).json()
+    found = [e for e in dec28 if e["title"] == "Rocznica całodniowa"]
+    assert len(found) == 1
+    assert found[0]["occurrence_date"] == "2026-12-28"
+    assert found[0]["all_day"] is True

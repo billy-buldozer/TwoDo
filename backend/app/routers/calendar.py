@@ -1,6 +1,7 @@
 from calendar import monthrange
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_, select
@@ -14,6 +15,11 @@ from app.services.auth import get_current_user
 from app.services.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
+
+try:
+    LOCAL_TZ = ZoneInfo("Europe/Warsaw")
+except Exception:
+    LOCAL_TZ = timezone(timedelta(hours=1))
 
 
 async def _notify_calendar_change(visibility: str, owner_id: int, action: str, event_id: int) -> None:
@@ -40,9 +46,11 @@ def _add_months(d: date, months: int) -> date:
 
 def _expand_event(ev: CalendarEvent, win_start: date, win_end: date) -> list[EventOut]:
     """Expand a CalendarEvent (including recurring ones) into concrete occurrences within [win_start, win_end]."""
-    ev_start = _ensure_utc(ev.start_at)
-    ev_end = _ensure_utc(ev.end_at)
-    duration = max(ev_end - ev_start, timedelta(minutes=15))
+    ev_start_utc = _ensure_utc(ev.start_at)
+    ev_end_utc = _ensure_utc(ev.end_at)
+    ev_start_local = ev_start_utc.astimezone(LOCAL_TZ)
+    ev_end_local = ev_end_utc.astimezone(LOCAL_TZ)
+    duration = max(ev_end_utc - ev_start_utc, timedelta(minutes=15))
 
     until_date = win_end
     if ev.recurrence_until:
@@ -54,8 +62,13 @@ def _expand_event(ev: CalendarEvent, win_start: date, win_end: date) -> list[Eve
 
     results: list[EventOut] = []
 
-    def make_out(occ_start: datetime) -> EventOut:
-        occ_end = occ_start + duration
+    def make_out(occ_start_local: datetime) -> EventOut:
+        occ_start_utc = occ_start_local.astimezone(timezone.utc)
+        if ev.all_day:
+            occ_end_local = datetime.combine(occ_start_local.date(), time(23, 59, 59), tzinfo=LOCAL_TZ)
+            occ_end_utc = occ_end_local.astimezone(timezone.utc)
+        else:
+            occ_end_utc = occ_start_utc + duration
         return EventOut(
             id=ev.id,
             owner_id=ev.owner_id,
@@ -65,39 +78,41 @@ def _expand_event(ev: CalendarEvent, win_start: date, win_end: date) -> list[Eve
             location=ev.location,
             category=ev.category,
             color=ev.color,
-            start_at=occ_start,
-            end_at=occ_end,
+            start_at=occ_start_utc,
+            end_at=occ_end_utc,
             all_day=ev.all_day,
             recurrence=ev.recurrence,
             recurrence_until=ev.recurrence_until,
             reminder_minutes=ev.reminder_minutes,
             version=ev.version,
-            occurrence_date=occ_start.date().isoformat(),
+            occurrence_date=occ_start_local.date().isoformat(),
         )
 
     if ev.recurrence == "none":
-        if ev_end.date() >= win_start and ev_start.date() <= win_end:
-            results.append(make_out(ev_start))
+        if ev_end_local.date() >= win_start and ev_start_local.date() <= win_end:
+            results.append(make_out(ev_start_local))
         return results
 
-    cur_date = ev_start.date()
+    base_date = ev_start_local.date()
+    base_time = ev_start_local.time()
+    cur_date = base_date
     step = 0
     max_steps = 400
     while cur_date <= until_date and step < max_steps:
         if cur_date >= win_start:
-            occ_start = datetime.combine(cur_date, ev_start.timetz())
-            results.append(make_out(occ_start))
+            occ_start_local = datetime.combine(cur_date, base_time, tzinfo=LOCAL_TZ)
+            results.append(make_out(occ_start_local))
         step += 1
         if ev.recurrence == "daily":
-            cur_date = ev_start.date() + timedelta(days=step)
+            cur_date = base_date + timedelta(days=step)
         elif ev.recurrence == "weekly":
-            cur_date = ev_start.date() + timedelta(weeks=step)
+            cur_date = base_date + timedelta(weeks=step)
         elif ev.recurrence == "biweekly":
-            cur_date = ev_start.date() + timedelta(weeks=2 * step)
+            cur_date = base_date + timedelta(weeks=2 * step)
         elif ev.recurrence == "monthly":
-            cur_date = _add_months(ev_start.date(), step)
+            cur_date = _add_months(base_date, step)
         elif ev.recurrence == "yearly":
-            cur_date = _add_months(ev_start.date(), 12 * step)
+            cur_date = _add_months(base_date, 12 * step)
         else:
             break
 
@@ -233,7 +248,7 @@ async def create_event(
     await db.refresh(ev)
     await _notify_calendar_change(ev.visibility, current_user.id, "created", ev.id)
     out = EventOut.model_validate(ev)
-    out.occurrence_date = _ensure_utc(ev.start_at).date().isoformat()
+    out.occurrence_date = _ensure_utc(ev.start_at).astimezone(LOCAL_TZ).date().isoformat()
     return out
 
 
@@ -270,7 +285,7 @@ async def update_event(
     notify_vis = "shared" if ("shared" in (prev_vis, ev.visibility)) else "private"
     await _notify_calendar_change(notify_vis, ev.owner_id, "updated", ev.id)
     out = EventOut.model_validate(ev)
-    out.occurrence_date = _ensure_utc(ev.start_at).date().isoformat()
+    out.occurrence_date = _ensure_utc(ev.start_at).astimezone(LOCAL_TZ).date().isoformat()
     return out
 
 
