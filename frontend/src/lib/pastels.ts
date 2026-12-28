@@ -105,11 +105,31 @@ export function formatTimeLocal(iso: string): string {
   return d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
 }
 
+function mondayStartUTC(d: Date): number {
+  const local = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0);
+  const day = local.getDay();
+  const diffToMon = day === 0 ? -6 : 1 - day;
+  local.setDate(local.getDate() + diffToMon);
+  return Date.UTC(local.getFullYear(), local.getMonth(), local.getDate());
+}
+
+export function getPwrWeekInfo(
+  target: Date,
+  semesterStart: string,
+  oddFirst: boolean,
+): { code: 'TN' | 'TP'; weekNumber: number } {
+  const start = new Date(`${semesterStart}T12:00:00`);
+  if (Number.isNaN(start.getTime())) return { code: 'TN', weekNumber: 1 };
+  const diffWeeks = Math.round((mondayStartUTC(target) - mondayStartUTC(start)) / (7 * 86400000));
+  // Week 0 (week containing semesterStart) is week 1 -> TN (odd week) when oddFirst is true
+  const parityIndex = ((diffWeeks % 2) + 2) % 2;
+  const isOdd = parityIndex === 0 ? oddFirst : !oddFirst;
+  return {
+    code: isOdd ? 'TN' : 'TP',
+    weekNumber: diffWeeks + 1,
+  };
+}
+
 export function getPwrWeekForDate(target: Date, semesterStart: string, oddFirst: boolean): 'TN' | 'TP' {
-  const start = new Date(`${semesterStart}T00:00:00`);
-  if (Number.isNaN(start.getTime())) return 'TN';
-  const diffDays = Math.floor((target.getTime() - start.getTime()) / 86400000);
-  const diffWeeks = Math.floor(diffDays / 7);
-  const isOdd = Math.abs(diffWeeks) % 2 === 0 ? oddFirst : !oddFirst;
-  return isOdd ? 'TN' : 'TP';
+  return getPwrWeekInfo(target, semesterStart, oddFirst).code;
 }

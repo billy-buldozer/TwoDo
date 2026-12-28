@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { authApi, calendarApi, pwrApi } from '../lib/api';
-import { formatTimeLocal, getPwrWeekForDate, toLocalDateISO } from '../lib/pastels';
+import { formatTimeLocal, getPwrWeekForDate, getPwrWeekInfo, toLocalDateISO } from '../lib/pastels';
 import type { CalendarEvent, CoupleSettings, IcsImportResult, PwrItem, PwrKind, Visibility } from '../types';
 import { ViewHeader } from './PlanawayUI';
 
@@ -83,6 +83,7 @@ export function PwrHubView({
 
   // Schedule state (live PWr timetable from CalendarEvents with category === 'pwr')
   const [pwrEvents, setPwrEvents] = useState<CalendarEvent[]>([]);
+  const [parityView, setParityView] = useState<'week' | 'TN' | 'TP'>('week');
   const [weekAnchorISO, setWeekAnchorISO] = useState(todayISO);
   const [didAutoJump, setDidAutoJump] = useState(false);
 
@@ -155,16 +156,91 @@ export function PwrHubView({
     const mon = getMondayOfWeek(weekAnchorISO);
     const sun = new Date(mon);
     sun.setDate(mon.getDate() + 6);
-    const pwrWeekForRange = getPwrWeekForDate(mon, couple.pwr_semester_start, couple.pwr_odd_week_first);
+    const weekInfo = getPwrWeekInfo(mon, couple.pwr_semester_start, couple.pwr_odd_week_first);
     const fmt = (d: Date) =>
       new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short' }).format(d);
     return {
       monISO: toLocalDateISO(mon),
       sunISO: toLocalDateISO(sun),
       label: `${fmt(mon)} – ${fmt(sun)}`,
-      pwrWeek: pwrWeekForRange,
+      pwrWeek: weekInfo.code,
+      weekNumber: weekInfo.weekNumber,
     };
   }, [weekAnchorISO, couple.pwr_semester_start, couple.pwr_odd_week_first]);
+
+  // Compute TN / TP parity membership for every (weekday, startTime, title) slot
+  const paritySlots = useMemo(() => {
+    const bySlot = new Map<
+      string,
+      {
+        weekday: number; // 0 = Mon .. 6 = Sun
+        startTime: string;
+        endTime: string;
+        title: string;
+        location: string | null;
+        inTN: boolean;
+        inTP: boolean;
+      }
+    >();
+
+    for (const ev of pwrEvents) {
+      const dateIso = ev.occurrence_date ?? toLocalDateISO(new Date(ev.start_at));
+      const d = new Date(`${dateIso}T12:00:00`);
+      const weekday = (d.getDay() + 6) % 7;
+      const startTime = formatTimeLocal(ev.start_at);
+      const endTime = formatTimeLocal(ev.end_at);
+      const code = getPwrWeekForDate(d, couple.pwr_semester_start, couple.pwr_odd_week_first);
+      const key = `${weekday}|${startTime}|${ev.title}`;
+      const existing = bySlot.get(key);
+      if (existing) {
+        if (code === 'TN') existing.inTN = true;
+        else existing.inTP = true;
+        if (!existing.location && ev.location) existing.location = ev.location;
+      } else {
+        bySlot.set(key, {
+          weekday,
+          startTime,
+          endTime,
+          title: ev.title,
+          location: ev.location,
+          inTN: code === 'TN',
+          inTP: code === 'TP',
+        });
+      }
+    }
+    return Array.from(bySlot.values()).sort(
+      (a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime),
+    );
+  }, [pwrEvents, couple.pwr_semester_start, couple.pwr_odd_week_first]);
+
+  const parityGrouped = useMemo(() => {
+    if (parityView === 'week') return [];
+    const WEEKDAY_NAMES = ['Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota', 'Niedziela'];
+    const filtered = paritySlots.filter((s) => (parityView === 'TN' ? s.inTN : s.inTP));
+    const map: Record<number, typeof filtered> = {};
+    for (const slot of filtered) {
+      if (!map[slot.weekday]) map[slot.weekday] = [];
+      map[slot.weekday].push(slot);
+    }
+    return Object.entries(map)
+      .sort(([a], [b]) => Number(a) - Number(b))
+      .map(([wd, slots]) => ({ dayName: WEEKDAY_NAMES[Number(wd)], slots }));
+  }, [paritySlots, parityView]);
+
+  const slotParityTag = useCallback(
+    (ev: CalendarEvent): 'TN+TP' | 'TN' | 'TP' => {
+      const dateIso = ev.occurrence_date ?? toLocalDateISO(new Date(ev.start_at));
+      const weekday = (new Date(`${dateIso}T12:00:00`).getDay() + 6) % 7;
+      const startTime = formatTimeLocal(ev.start_at);
+      const found = paritySlots.find(
+        (s) => s.weekday === weekday && s.startTime === startTime && s.title === ev.title,
+      );
+      if (!found) return getPwrWeekForDate(new Date(`${dateIso}T12:00:00`), couple.pwr_semester_start, couple.pwr_odd_week_first);
+      if (found.inTN && found.inTP) return 'TN+TP';
+      return found.inTN ? 'TN' : 'TP';
+    },
+    [paritySlots, couple.pwr_semester_start, couple.pwr_odd_week_first],
+  );
 
   const weekClassesByDay = useMemo(() => {
     const map: Record<string, CalendarEvent[]> = {};
@@ -184,11 +260,21 @@ export function PwrHubView({
     setWeekAnchorISO(toLocalDateISO(d));
   };
 
-  const currentWeek = getPwrWeekForDate(
+  const currentWeekInfo = getPwrWeekInfo(
     new Date(),
     couple.pwr_semester_start,
     couple.pwr_odd_week_first,
   );
+  const currentWeek = currentWeekInfo.code;
+
+  const handleSemesterStartChange = async (newDate: string) => {
+    if (!newDate) return;
+    const updated = await authApi.updateCouple({
+      pwr_semester_start: newDate,
+      pwr_odd_week_first: true,
+    });
+    onCoupleUpdated(updated);
+  };
 
   const handleFlipParity = async () => {
     const updated = await authApi.updateCouple({
@@ -314,25 +400,45 @@ export function PwrHubView({
         }
       />
 
-      {/* TP / TN Compact Banner */}
-      <section className="ios-card rounded-[24px] px-4 py-3.5 flex items-center justify-between gap-3">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#3B6EF6]">
-            Politechnika Wrocławska
-          </p>
-          <p className="text-base font-bold text-[#111827] mt-0.5">
-            Tydzień {currentWeek === 'TN' ? 'Nieparzysty (TN)' : 'Parzysty (TP)'}
-          </p>
-        </div>
+      {/* TP / TN Compact Banner with editable Semester Start (Week 1 = TN) */}
+      <section className="ios-card rounded-[24px] p-4 space-y-2.5">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#3B6EF6]">
+              Politechnika Wrocławska • Tydzień {currentWeekInfo.weekNumber > 0 ? currentWeekInfo.weekNumber : 1}
+            </p>
+            <p className="text-base font-bold text-[#111827] mt-0.5 flex items-center gap-2">
+              <span>{currentWeek === 'TN' ? 'Tydzień Nieparzysty' : 'Tydzień Parzysty'}</span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                  currentWeek === 'TN'
+                    ? 'bg-[#DCE8FD] text-[#2554D6]'
+                    : 'bg-purple-100 text-purple-700'
+                }`}
+              >
+                {currentWeek}
+              </span>
+            </p>
+          </div>
 
-        <div className="flex items-center gap-1.5">
           <button
             onClick={handleFlipParity}
-            className="px-3 py-1.5 rounded-full bg-[#EBF2FF] text-xs font-semibold text-[#3B6EF6] inline-flex items-center gap-1 cursor-pointer"
+            title="Przełącz parzystość (np. po dniach rektorskich)"
+            className="px-3 py-1.5 rounded-full bg-[#EBF2FF] text-xs font-semibold text-[#3B6EF6] inline-flex items-center gap-1 cursor-pointer shrink-0"
           >
             <RefreshCw className="w-3 h-3" />
             {currentWeek === 'TN' ? 'Na TP' : 'Na TN'}
           </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 text-[11px]">
+          <span className="text-[#6B7280] font-medium">Start semestru (tydzień 1 = TN):</span>
+          <input
+            type="date"
+            value={couple.pwr_semester_start}
+            onChange={(e) => handleSemesterStartChange(e.target.value)}
+            className="px-2.5 py-1 rounded-full bg-[#F4F6FA] text-xs font-semibold text-[#111827]"
+          />
         </div>
       </section>
 
@@ -364,29 +470,30 @@ export function PwrHubView({
         </button>
       </div>
 
-      {/* ─── TAB 1: TIMETABLE (PLAN ZAJĘĆ USOS) ─── */}
+      {/* ─── TAB 1: TIMETABLE (PLAN ZAJĘĆ USOS z podziałem na TN / TP!) ─── */}
       {subTab === 'schedule' && (
         <section className="space-y-3.5">
-          {/* Week Switcher Bar */}
-          <div className="ios-card rounded-[22px] px-3.5 py-2.5 flex items-center justify-between gap-2">
-            <button
-              onClick={() => shiftWeek(-1)}
-              className="w-8 h-8 rounded-full bg-[#F4F6FA] text-[#3B6EF6] flex items-center justify-center cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <div className="text-center">
-              <p className="text-sm font-bold text-[#111827]">{weekRange.label}</p>
-              <p className="text-[11px] font-semibold text-[#3B6EF6]">
-                Tydzień {weekRange.pwrWeek} • {weekClassesByDay.reduce((a, [, evs]) => a + evs.length, 0)} zajęć
-              </p>
-            </div>
-            <button
-              onClick={() => shiftWeek(1)}
-              className="w-8 h-8 rounded-full bg-[#F4F6FA] text-[#3B6EF6] flex items-center justify-center cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+          {/* TN / TP / Kalendarz Parity Switcher */}
+          <div className="flex items-center gap-1.5">
+            {([
+              ['week', 'Kalendarz'],
+              ['TN', 'TN • Nieparzysty'],
+              ['TP', 'TP • Parzysty'],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => setParityView(key)}
+                className={`flex-1 py-2 px-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                  parityView === key
+                    ? key === 'TP'
+                      ? 'bg-purple-100 text-purple-700 ring-1 ring-purple-300'
+                      : 'bg-[#DCE8FD] text-[#2554D6] ring-1 ring-[#3B6EF6]/30'
+                    : 'bg-white text-[#6B7280] border border-slate-200/70'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
           {pwrEvents.length === 0 ? (
@@ -397,7 +504,7 @@ export function PwrHubView({
               <div className="space-y-1">
                 <p className="text-sm font-bold text-[#111827]">Nie masz jeszcze wgranego planu zajęć</p>
                 <p className="text-xs text-[#6B7280]">
-                  Wklej swój link iCal z USOS PWr, a wszystkie zajęcia z salami pojawią się tutaj i w Kalendarzu!
+                  Wklej swój link iCal z USOS PWr, a wszystkie zajęcia podzielą się automatycznie na tygodnie TN i TP!
                 </p>
               </div>
               <button
@@ -407,78 +514,92 @@ export function PwrHubView({
                 Podłącz link USOS PWr 🔗
               </button>
             </div>
-          ) : weekClassesByDay.length === 0 ? (
-            <div className="ios-card rounded-[24px] p-7 text-center space-y-2.5">
-              <p className="text-sm font-bold text-[#111827]">Brak zajęć w tym tygodniu 🎉</p>
-              <p className="text-xs text-[#6B7280]">Przełącz strzałkami lub przejdź do najbliższych zajęć.</p>
-              <button
-                onClick={() => {
-                  const next = pwrEvents.find((ev) => (ev.occurrence_date ?? toLocalDateISO(new Date(ev.start_at))) >= todayISO);
-                  if (next) setWeekAnchorISO(next.occurrence_date ?? toLocalDateISO(new Date(next.start_at)));
-                }}
-                className="px-4 py-2 rounded-full bg-[#EBF2FF] text-[#3B6EF6] text-xs font-semibold cursor-pointer"
-              >
-                Przejdź do najbliższych zajęć →
-              </button>
-            </div>
-          ) : (
+          ) : parityView !== 'week' ? (
+            /* DEDICATED TN OR TP CANONICAL TIMETABLE */
             <div className="space-y-4">
-              {weekClassesByDay.map(([dateISO, dayEvents]) => {
-                const dayTitle = new Intl.DateTimeFormat('pl-PL', {
-                  weekday: 'long',
-                  day: 'numeric',
-                  month: 'long',
-                }).format(new Date(`${dateISO}T12:00:00`));
-                const isToday = dateISO === todayISO;
+              <div
+                className={`rounded-[20px] px-4 py-3 flex items-center justify-between ${
+                  parityView === 'TN' ? 'bg-[#EBF2FF] text-[#2554D6]' : 'bg-purple-50 text-purple-700'
+                }`}
+              >
+                <div>
+                  <p className="text-sm font-bold">
+                    {parityView === 'TN' ? 'Tydzień Nieparzysty (TN)' : 'Tydzień Parzysty (TP)'}
+                  </p>
+                  <p className="text-[11px] opacity-80">
+                    {parityView === 'TN'
+                      ? 'Tydzień początkowy semestru (1., 3., 5., ...)'
+                      : 'Drugi i każdy kolejny parzysty tydzień (2., 4., 6., ...)'}
+                  </p>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-white/90 text-xs font-extrabold">
+                  {parityGrouped.reduce((a, g) => a + g.slots.length, 0)} zajęć
+                </span>
+              </div>
 
-                return (
-                  <div key={dateISO} className="space-y-2">
+              {parityGrouped.length === 0 ? (
+                <div className="ios-card rounded-[24px] p-7 text-center space-y-1.5">
+                  <p className="text-sm font-bold text-[#111827]">Brak zajęć dla tygodnia {parityView}</p>
+                  <p className="text-xs text-[#6B7280]">
+                    Sprawdź datę startu semestru powyżej lub odśwież synchronizację z USOS.
+                  </p>
+                </div>
+              ) : (
+                parityGrouped.map((grp) => (
+                  <div key={grp.dayName} className="space-y-2">
                     <div className="flex items-center justify-between px-1">
-                      <p className={`text-xs font-bold capitalize ${isToday ? 'text-[#3B6EF6]' : 'text-[#6B7280]'}`}>
-                        {isToday ? `Dziś • ${dayTitle}` : dayTitle}
-                      </p>
-                      <span className="text-[11px] font-medium text-[#9CA3AF]">
-                        {dayEvents.length} {dayEvents.length === 1 ? 'zajęcia' : 'zajęć'}
-                      </span>
+                      <p className="text-xs font-bold text-[#6B7280]">{grp.dayName}</p>
+                      <span className="text-[11px] font-medium text-[#9CA3AF]">{grp.slots.length}</span>
                     </div>
-
                     <div className="space-y-2">
-                      {dayEvents.map((ev, idx) => {
-                        const badge = getUsosClassBadge(ev.title);
-                        const cleanTitle = badge ? ev.title.replace(/^[WCLPS]\s*[-–]\s*/i, '') : ev.title;
+                      {grp.slots.map((slot, idx) => {
+                        const badge = getUsosClassBadge(slot.title);
+                        const cleanTitle = badge ? slot.title.replace(/^[WCLPS]\s*[-–]\s*/i, '') : slot.title;
+                        const onlyThisParity = !(slot.inTN && slot.inTP);
                         return (
                           <div
-                            key={`${ev.id}-${idx}`}
+                            key={`${slot.startTime}-${slot.title}-${idx}`}
                             className="ios-card rounded-[20px] p-3.5 flex items-start gap-3"
                           >
                             <div className="w-14 shrink-0 text-right pt-0.5">
-                              <p className="text-xs font-extrabold text-[#3B6EF6]">
-                                {formatTimeLocal(ev.start_at)}
-                              </p>
-                              <p className="text-[11px] font-medium text-[#9CA3AF]">
-                                {formatTimeLocal(ev.end_at)}
-                              </p>
+                              <p className="text-xs font-extrabold text-[#3B6EF6]">{slot.startTime}</p>
+                              <p className="text-[11px] font-medium text-[#9CA3AF]">{slot.endTime}</p>
                             </div>
-
-                            <div className="w-[3px] self-stretch rounded-full bg-[#DCE8FD] shrink-0" />
-
+                            <div
+                              className={`w-[3px] self-stretch rounded-full shrink-0 ${
+                                parityView === 'TP' ? 'bg-purple-200' : 'bg-[#DCE8FD]'
+                              }`}
+                            />
                             <div className="flex-1 min-w-0 space-y-1">
                               <div className="flex items-start justify-between gap-2">
                                 <p className="text-[14px] font-bold text-[#111827] leading-snug">
                                   {cleanTitle}
                                 </p>
-                                {badge && (
-                                  <span
-                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${badge.bg} ${badge.fg}`}
-                                  >
-                                    {badge.label}
-                                  </span>
-                                )}
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {onlyThisParity && (
+                                    <span
+                                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                        parityView === 'TN'
+                                          ? 'bg-[#DCE8FD] text-[#2554D6]'
+                                          : 'bg-purple-100 text-purple-700'
+                                      }`}
+                                    >
+                                      Tylko {parityView}
+                                    </span>
+                                  )}
+                                  {badge && (
+                                    <span
+                                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.bg} ${badge.fg}`}
+                                    >
+                                      {badge.label}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
-                              {ev.location && (
+                              {slot.location && (
                                 <p className="text-xs font-medium text-[#6B7280] inline-flex items-center gap-1">
                                   <MapPin className="w-3.5 h-3.5 text-[#3B6EF6]/70 shrink-0" />
-                                  <span className="truncate">{ev.location}</span>
+                                  <span className="truncate">{slot.location}</span>
                                 </p>
                               )}
                             </div>
@@ -487,21 +608,160 @@ export function PwrHubView({
                       })}
                     </div>
                   </div>
-                );
-              })}
-
-              {/* Quick Re-sync Footer */}
-              <div className="flex justify-center pt-1">
+                ))
+              )}
+            </div>
+          ) : (
+            /* CALENDAR WEEK-BY-WEEK VIEW */
+            <>
+              <div className="ios-card rounded-[22px] px-3.5 py-2.5 flex items-center justify-between gap-2">
                 <button
-                  onClick={handleQuickResync}
-                  disabled={icsBusy}
-                  className="px-4 py-2 rounded-full bg-[#F4F6FA] text-xs font-semibold text-[#6B7280] hover:text-[#3B6EF6] inline-flex items-center gap-1.5 cursor-pointer"
+                  onClick={() => shiftWeek(-1)}
+                  className="w-8 h-8 rounded-full bg-[#F4F6FA] text-[#3B6EF6] flex items-center justify-center cursor-pointer"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${icsBusy ? 'animate-spin' : ''}`} />
-                  {icsBusy ? 'Odświeżanie...' : 'Odśwież plan z USOS'}
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <div className="text-center">
+                  <p className="text-sm font-bold text-[#111827]">{weekRange.label}</p>
+                  <p className="text-[11px] font-semibold flex items-center justify-center gap-1.5 mt-0.5">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        weekRange.pwrWeek === 'TN'
+                          ? 'bg-[#DCE8FD] text-[#2554D6]'
+                          : 'bg-purple-100 text-purple-700'
+                      }`}
+                    >
+                      {weekRange.pwrWeek === 'TN' ? 'TN • Nieparzysty' : 'TP • Parzysty'}
+                    </span>
+                    <span className="text-[#6B7280]">
+                      • {weekClassesByDay.reduce((a, [, evs]) => a + evs.length, 0)} zajęć
+                    </span>
+                  </p>
+                </div>
+                <button
+                  onClick={() => shiftWeek(1)}
+                  className="w-8 h-8 rounded-full bg-[#F4F6FA] text-[#3B6EF6] flex items-center justify-center cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
-            </div>
+
+              {weekClassesByDay.length === 0 ? (
+                <div className="ios-card rounded-[24px] p-7 text-center space-y-2.5">
+                  <p className="text-sm font-bold text-[#111827]">Brak zajęć w tym tygodniu 🎉</p>
+                  <p className="text-xs text-[#6B7280]">Przełącz strzałkami lub przejdź do najbliższych zajęć.</p>
+                  <button
+                    onClick={() => {
+                      const next = pwrEvents.find(
+                        (ev) => (ev.occurrence_date ?? toLocalDateISO(new Date(ev.start_at))) >= todayISO,
+                      );
+                      if (next) setWeekAnchorISO(next.occurrence_date ?? toLocalDateISO(new Date(next.start_at)));
+                    }}
+                    className="px-4 py-2 rounded-full bg-[#EBF2FF] text-[#3B6EF6] text-xs font-semibold cursor-pointer"
+                  >
+                    Przejdź do najbliższych zajęć →
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {weekClassesByDay.map(([dateISO, dayEvents]) => {
+                    const dayTitle = new Intl.DateTimeFormat('pl-PL', {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'long',
+                    }).format(new Date(`${dateISO}T12:00:00`));
+                    const isToday = dateISO === todayISO;
+
+                    return (
+                      <div key={dateISO} className="space-y-2">
+                        <div className="flex items-center justify-between px-1">
+                          <p className={`text-xs font-bold capitalize ${isToday ? 'text-[#3B6EF6]' : 'text-[#6B7280]'}`}>
+                            {isToday ? `Dziś • ${dayTitle}` : dayTitle}
+                          </p>
+                          <span className="text-[11px] font-medium text-[#9CA3AF]">
+                            {dayEvents.length} {dayEvents.length === 1 ? 'zajęcia' : 'zajęć'}
+                          </span>
+                        </div>
+
+                        <div className="space-y-2">
+                          {dayEvents.map((ev, idx) => {
+                            const badge = getUsosClassBadge(ev.title);
+                            const cleanTitle = badge ? ev.title.replace(/^[WCLPS]\s*[-–]\s*/i, '') : ev.title;
+                            const parityTag = slotParityTag(ev);
+                            return (
+                              <div
+                                key={`${ev.id}-${idx}`}
+                                className="ios-card rounded-[20px] p-3.5 flex items-start gap-3"
+                              >
+                                <div className="w-14 shrink-0 text-right pt-0.5">
+                                  <p className="text-xs font-extrabold text-[#3B6EF6]">
+                                    {formatTimeLocal(ev.start_at)}
+                                  </p>
+                                  <p className="text-[11px] font-medium text-[#9CA3AF]">
+                                    {formatTimeLocal(ev.end_at)}
+                                  </p>
+                                </div>
+
+                                <div
+                                  className={`w-[3px] self-stretch rounded-full shrink-0 ${
+                                    weekRange.pwrWeek === 'TP' ? 'bg-purple-200' : 'bg-[#DCE8FD]'
+                                  }`}
+                                />
+
+                                <div className="flex-1 min-w-0 space-y-1">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <p className="text-[14px] font-bold text-[#111827] leading-snug">
+                                      {cleanTitle}
+                                    </p>
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      {parityTag !== 'TN+TP' && (
+                                        <span
+                                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                            parityTag === 'TN'
+                                              ? 'bg-[#DCE8FD] text-[#2554D6]'
+                                              : 'bg-purple-100 text-purple-700'
+                                          }`}
+                                        >
+                                          {parityTag}
+                                        </span>
+                                      )}
+                                      {badge && (
+                                        <span
+                                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.bg} ${badge.fg}`}
+                                        >
+                                          {badge.label}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                  {ev.location && (
+                                    <p className="text-xs font-medium text-[#6B7280] inline-flex items-center gap-1">
+                                      <MapPin className="w-3.5 h-3.5 text-[#3B6EF6]/70 shrink-0" />
+                                      <span className="truncate">{ev.location}</span>
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  <div className="flex justify-center pt-1">
+                    <button
+                      onClick={handleQuickResync}
+                      disabled={icsBusy}
+                      className="px-4 py-2 rounded-full bg-[#F4F6FA] text-xs font-semibold text-[#6B7280] hover:text-[#3B6EF6] inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${icsBusy ? 'animate-spin' : ''}`} />
+                      {icsBusy ? 'Odświeżanie...' : 'Odśwież plan z USOS'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </section>
       )}
