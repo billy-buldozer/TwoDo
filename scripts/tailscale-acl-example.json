@@ -1,0 +1,18 @@
+{
+  "//": "Example Tailscale ACL: grants the partner account access ONLY to TwoDo (:8443), isolating other services and SSH.",
+  "acls": [
+    {
+      "action": "accept",
+      "src": ["owner@example.com"],
+      "dst": ["*:*"]
+    },
+    {
+      "action": "accept",
+      "src": ["partner@example.com"],
+      "dst": ["tag:twodo-vm:8443"]
+    }
+  ],
+  "tagOwners": {
+    "tag:twodo-vm": ["owner@example.com"]
+  }
+}
