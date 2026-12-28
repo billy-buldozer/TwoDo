@@ -195,3 +195,18 @@ class IcsImportResult(BaseModel):
     imported: int
     skipped_duplicates: int
     sample_titles: list[str]
+
+
+class PwrAcademicSyncIn(BaseModel):
+    url: str = "https://pwr.edu.pl/studenci/kalendarz-akademicki"
+
+
+class PwrAcademicCalendarOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    source_url: str
+    semesters: list[dict]
+    days_off: list[dict]
+    swaps: list[dict]
+    mixed_weeks: list[dict]
+    fetched_at: datetime

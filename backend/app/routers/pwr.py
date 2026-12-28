@@ -11,19 +11,22 @@ from sqlalchemy import asc, delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models.habits import PwrItem
+from app.models.habits import PwrAcademicCalendar, PwrItem
 from app.models.lists import UserPreferences
 from app.models.planner import CalendarEvent
-from app.models.user import User
+from app.models.user import CoupleSettings, User
 from app.schemas.habits import (
     IcsImportRequest,
     IcsImportResult,
     IcsUrlImportRequest,
+    PwrAcademicCalendarOut,
+    PwrAcademicSyncIn,
     PwrItemCreate,
     PwrItemOut,
     PwrItemUpdate,
 )
 from app.services.auth import get_current_user
+from app.services.pwr_calendar import PWR_ACADEMIC_CALENDAR_URL, fetch_pwr_academic_calendar
 from app.services.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api/pwr", tags=["pwr"])
@@ -413,3 +416,72 @@ async def clear_imported_pwr_events(
     await db.commit()
     await ws_manager.broadcast({"type": "calendar.changed", "payload": {"action": "pwr_cleared"}})
     return {"deleted": res.rowcount or 0}
+
+
+@router.get("/academic-calendar", response_model=PwrAcademicCalendarOut | None)
+async def get_pwr_academic_calendar(
+    _current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    row = await db.get(PwrAcademicCalendar, 1)
+    if not row:
+        return None
+    return PwrAcademicCalendarOut.model_validate(row)
+
+
+@router.post("/academic-calendar/sync", response_model=PwrAcademicCalendarOut)
+async def sync_pwr_academic_calendar(
+    payload: PwrAcademicSyncIn,
+    _current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PwrAcademicCalendarOut:
+    url = _validate_public_ics_url(payload.url or PWR_ACADEMIC_CALENDAR_URL)
+    try:
+        parsed = await fetch_pwr_academic_calendar(url)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Nie udało się pobrać kalendarza akademickiego PWr: {exc}",
+        ) from exc
+
+    row = await db.get(PwrAcademicCalendar, 1)
+    now = datetime.now(timezone.utc)
+    if row:
+        row.source_url = parsed["source_url"]
+        row.semesters = parsed["semesters"]
+        row.days_off = parsed["days_off"]
+        row.swaps = parsed["swaps"]
+        row.mixed_weeks = parsed["mixed_weeks"]
+        row.fetched_at = now
+    else:
+        row = PwrAcademicCalendar(
+            id=1,
+            source_url=parsed["source_url"],
+            semesters=parsed["semesters"],
+            days_off=parsed["days_off"],
+            swaps=parsed["swaps"],
+            mixed_weeks=parsed["mixed_weeks"],
+            fetched_at=now,
+        )
+        db.add(row)
+
+    # Automatically sync CoupleSettings.pwr_semester_start to the currently active semester (Week 1 = TN)
+    today_iso = datetime.now(WARSAW_TZ).date().isoformat()
+    active_sem = next(
+        (
+            s
+            for s in parsed["semesters"]
+            if s.get("start_date") and s.get("end_date") and s["start_date"] <= today_iso <= s["end_date"]
+        ),
+        parsed["semesters"][0] if parsed["semesters"] else None,
+    )
+    if active_sem and (active_sem.get("classes_start") or active_sem.get("start_date")):
+        couple = await db.get(CoupleSettings, 1)
+        if couple:
+            couple.pwr_semester_start = active_sem.get("classes_start") or active_sem["start_date"]
+            couple.pwr_odd_week_first = True
+
+    await db.commit()
+    await db.refresh(row)
+    await ws_manager.broadcast({"type": "pwr.changed", "payload": {"action": "academic_calendar_synced"}})
+    return PwrAcademicCalendarOut.model_validate(row)

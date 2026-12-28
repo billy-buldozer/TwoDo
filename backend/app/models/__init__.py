@@ -14,7 +14,7 @@ from app.models.couple_extras import (
     PushSubscription,
     VapidConfig,
 )
-from app.models.habits import Habit, HabitLog, PwrItem, Resolution
+from app.models.habits import Habit, HabitLog, PwrAcademicCalendar, PwrItem, Resolution
 from app.models.lists import UserList, UserPreferences
 from app.models.planner import CalendarEvent, GroceryItem, TaskItem
 from app.models.user import CoupleSettings, KissEvent, User

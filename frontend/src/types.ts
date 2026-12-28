@@ -212,6 +212,49 @@ export interface IcsImportResult {
   sample_titles: string[];
 }
 
+export interface PwrSemester {
+  name: string;
+  kind: string;
+  start_date: string | null;
+  end_date: string | null;
+  classes_start: string | null;
+  classes_end: string | null;
+  exam_start: string | null;
+  exam_end: string | null;
+  break_start: string | null;
+  break_end: string | null;
+}
+
+export interface PwrDayOff {
+  start_date: string;
+  end_date: string;
+  title: string;
+  kind: 'holiday' | 'break' | 'exam';
+}
+
+export interface PwrDaySwap {
+  date: string;
+  target_weekday: number; // 0=Mon .. 6=Sun
+  target_parity: 'TN' | 'TP';
+  target_label: string;
+  note: string;
+}
+
+export interface PwrMixedWeek {
+  start_date: string;
+  end_date: string;
+  note: string;
+}
+
+export interface PwrAcademicCalendar {
+  source_url: string;
+  semesters: PwrSemester[];
+  days_off: PwrDayOff[];
+  swaps: PwrDaySwap[];
+  mixed_weeks: PwrMixedWeek[];
+  fetched_at: string;
+}
+
 // ─── PHASE 4 COLLECTIONS (ALL PLANAWAY LIST KINDS) ────────────────
 export type BookStatus = 'to_read' | 'reading' | 'finished' | 'on_hold';
 export interface BookItem {

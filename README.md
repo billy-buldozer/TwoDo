@@ -16,7 +16,7 @@ Projekt powstał jako self-hostowana alternatywa działająca na iPhonie (po dod
 ### Wszystkie 17 szablonów list
 | Kategoria | Szablony |
 | :--- | :--- |
-| **Planowanie** | **Zadania codzienne** (pasek 7 dni, przenoszenie nieukończonych, historia), **Checklista** (wyróżnienia *Highlight*, podzadania), **Wydarzenia / Kalendarz** (oś czasu z linią *Teraz*, cykliczność, **Wspólne wolne okna** bez zdradzania prywatnych tytułów), **Strefa PWr** (tygodnie `TP/TN`, import planu prosto z **linku iCal USOS** lub pliku `.ics`, odliczanie do egzaminów) |
+| **Planowanie** | **Zadania codzienne** (pasek 7 dni, przenoszenie nieukończonych, historia), **Checklista** (wyróżnienia *Highlight*, podzadania), **Wydarzenia / Kalendarz** (oś czasu z linią *Teraz*, cykliczność, **Wspólne wolne okna** bez zdradzania prywatnych tytułów), **Strefa PWr** (tygodnie `TN/TP`, import planu prosto z **linku iCal USOS** lub pliku `.ics`, **kalendarz akademicki PWr** z automatyczną zamianą dni i przerwami, odliczanie do egzaminów) |
 | **Cele i nawyki** | **Nawyki** (7-dniowa siatka ikon, serie, liczniki wody/minut, wspólne wyzwania pary, statystyki i heatmapa), **Postanowienia** (rok, edytowalne *Słowo roku*, mierzalne cele np. `+50 PLN`, siatka *Twój rok*) |
 | **Kolekcje** | **Zakupy Live** (ilości, jednostki, kategorie sklepowe, natychmiastowy sync w sklepie, ponowne dodawanie), **Książki** (wizualna drewniana biblioteczka z kolorowymi grzbietami + **koło losowania**), **Filmy i seriale** (sezonowe pigułki `S1/S2`, 5-gwiazdkowe oceny + **koło losowania**), **Lista życzeń** (galeria zdjęć, waluty, odliczanie *Odczekaj przed zakupem* + **tajna rezerwacja prezentu** niewidoczna dla autora listy), **Budżet i wydatki** (podsumowanie miesięczne i automatyczne rozliczenie 50/50) |
 | **Dla par i pisanie** | **Kalendarz niespodzianek** (bento siatka okienek z datą otwarcia, pocztówki *Air Mail* i *Washi Tape* z Polaroidami), **Randki i Bucket List** (filtry budżetu + **koło losowania randki**), **Licznik związku** (dni razem, rocznice, ważne daty), **Pytania** (lista lub tryb kart ze wspólnymi odpowiedziami), **Notatki** (przypinanie, interaktywne checklisty w treści), **Dziennik** (ściśle prywatny na backendzie, nastrój, **wbudowany szkicownik** i kalendarz rysunków) |
@@ -96,8 +96,8 @@ TwoDo/
 │   │   ├── models/       # User, Planner, Habits, Collections, Lists, CoupleExtras, Push
 │   │   ├── routers/      # FastAPI REST + WebSocket endpoints
 │   │   ├── schemas/      # Pydantic v2 schemas
-│   │   └── services/     # Auth, WebSocket manager, Web Push (VAPID), seed
-│   └── tests/            # Pytest end-to-end suite (13 testów)
+│   │   └── services/     # Auth, WebSocket manager, Web Push (VAPID), PWr calendar parser, seed
+│   └── tests/            # Pytest end-to-end suite (14 testów)
 ├── frontend/
 │   ├── public/           # icon.svg, push-sw.js (iOS Web Push handler)
 │   └── src/

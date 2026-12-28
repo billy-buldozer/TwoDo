@@ -23,6 +23,7 @@ from app.models import (  # noqa: F401
     KissEvent,
     NoteItem,
     PushSubscription,
+    PwrAcademicCalendar,
     PwrItem,
     QuestionItem,
     Resolution,

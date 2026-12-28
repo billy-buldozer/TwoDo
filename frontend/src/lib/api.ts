@@ -28,6 +28,7 @@ import type {
   PastelColor,
   PaywallStatus,
   Priority,
+  PwrAcademicCalendar,
   PwrItem,
   PwrKind,
   QuestionItem,
@@ -331,6 +332,12 @@ export const pwrApi = {
       body: JSON.stringify({ url, visibility, color }),
     }),
   clearImported: () => request<{ deleted: number }>('/api/pwr/imported-events', { method: 'DELETE' }),
+  getAcademicCalendar: () => request<PwrAcademicCalendar | null>('/api/pwr/academic-calendar'),
+  syncAcademicCalendar: (url = 'https://pwr.edu.pl/studenci/kalendarz-akademicki') =>
+    request<PwrAcademicCalendar>('/api/pwr/academic-calendar/sync', {
+      method: 'POST',
+      body: JSON.stringify({ url }),
+    }),
 };
 
 // ─── PHASE 4 COLLECTIONS API ──────────────────────────────────────

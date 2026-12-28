@@ -88,3 +88,21 @@ class PwrItem(Base):
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class PwrAcademicCalendar(Base):
+    """Synced official PWr academic calendar (semesters, holidays, day swaps, mixed weeks)."""
+
+    __tablename__ = "pwr_academic_calendar"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    source_url: Mapped[str] = mapped_column(
+        String(500),
+        default="https://pwr.edu.pl/studenci/kalendarz-akademicki",
+        nullable=False,
+    )
+    semesters: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    days_off: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    swaps: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    mixed_weeks: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

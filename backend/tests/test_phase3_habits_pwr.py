@@ -166,3 +166,61 @@ END:VCALENDAR
     so_labs = [e for e in evs if "Systemy Operacyjne" in e["title"]]
     assert len(so_labs) >= 2
     assert so_labs[0]["recurrence"] == "biweekly"
+
+
+def test_pwr_academic_calendar_parser(tokens_and_client, monkeypatch):
+    from app.routers import pwr as pwr_router
+    from app.services.pwr_calendar import parse_pwr_academic_html
+
+    sample_html = """
+    <html><body>
+      <h2>Semestr zimowy 2026/2027</h2>
+      <p>Semestr zimowy rozpoczyna się 1 X 2026 r., a kończy 28 II 2027 r.</p>
+      <p>Zajęcia zorganizowane rozpoczynają się 1 X 2026 r. i kończą 29 I 2027 r.</p>
+      <p>Ferie świąteczne trwają od 23 XII 2026 r. do 1 I 2027 r.</p>
+      <p>Sesja egzaminacyjna obejmuje okres od 1 II do 14 II 2027 r.</p>
+      <p>Przerwa międzysemestralna trwa od 15 II do 28 II 2027 r.</p>
+      <p>2 października 2026 r. – Inauguracja roku akademickiego (dzień wolny od zajęć)</p>
+      <p>6 I 2027 r. – Trzech Króli</p>
+      <p>Zajęcia w dniach od 25 I do 29 I 2027 r. odbywają się w cyklu mieszanym.</p>
+      <p>10 XI 2026 r. (wtorek) – zajęcia jak w piętek nieparzysty</p>
+      <p>29 I 2027 r. (piątek) – zajęcia jak w poniedziałek parzysty</p>
+      <h2>Semestr letni 2026/2027</h2>
+      <p>Semestr letni rozpoczyna się 1 III 2027 r., a kończy 30 IX 2027 r.</p>
+      <p>Zajęcia zorganizowane rozpoczynają się 1 III 2027 r. i kończą 25 VI 2027 r.</p>
+    </body></html>
+    """
+
+    parsed = parse_pwr_academic_html(sample_html)
+    assert len(parsed["semesters"]) == 2
+    assert parsed["semesters"][0]["classes_start"] == "2026-10-01"
+    assert parsed["semesters"][1]["classes_start"] == "2027-03-01"
+    assert len(parsed["days_off"]) >= 4
+    assert len(parsed["mixed_weeks"]) == 1
+    assert parsed["mixed_weeks"][0]["start_date"] == "2027-01-25"
+    assert len(parsed["swaps"]) == 2
+    assert parsed["swaps"][0]["date"] == "2026-11-10"
+    assert parsed["swaps"][0]["target_weekday"] == 4  # Friday (handles PWr's "piętek" typo)
+    assert parsed["swaps"][0]["target_parity"] == "TN"
+    assert parsed["swaps"][1]["target_weekday"] == 0  # Monday
+    assert parsed["swaps"][1]["target_parity"] == "TP"
+
+    async def _fake_fetch(_url: str):
+        return parsed
+
+    monkeypatch.setattr(pwr_router, "fetch_pwr_academic_calendar", _fake_fetch)
+
+    c, dev_h, _ = tokens_and_client
+    before = c.get("/api/pwr/academic-calendar", headers=dev_h)
+    assert before.status_code == 200
+    assert before.json() is None
+
+    synced = c.post("/api/pwr/academic-calendar/sync", json={}, headers=dev_h)
+    assert synced.status_code == 200
+    body = synced.json()
+    assert "pwr.edu.pl" in body["source_url"]
+    assert len(body["swaps"]) == 2
+
+    after = c.get("/api/pwr/academic-calendar", headers=dev_h)
+    assert after.status_code == 200
+    assert len(after.json()["semesters"]) == 2
