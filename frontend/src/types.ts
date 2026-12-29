@@ -397,7 +397,33 @@ export type ListKind =
   | 'pwr'
   | 'dates'
   | 'budget'
-  | 'couple';
+  | 'couple'
+  | 'challenges';
+
+export type ChallengeTimeframe = 'daily' | 'custom' | 'yearly';
+export type ChallengeMode = 'solo' | 'for_partner' | 'couple';
+
+export interface ChallengeItem {
+  id: number;
+  owner_id: number;
+  assigned_to_id: number | null;
+  list_id?: number | null;
+  visibility: Visibility;
+  title: string;
+  emoji: string;
+  timeframe: ChallengeTimeframe;
+  mode: ChallengeMode;
+  due_date: string | null;
+  target_value: number | null;
+  current_value: number;
+  step_value: number;
+  unit: string | null;
+  reward: string | null;
+  notes: string | null;
+  completed: boolean;
+  completed_at: string | null;
+  created_at: string;
+}
 
 export type DateKind = 'date' | 'place' | 'bucket';
 export type DateBudget = 'free' | '€' | '€€' | '€€€';

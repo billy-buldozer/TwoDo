@@ -25,6 +25,7 @@ import {
   Star,
   Sun,
   Target,
+  Trophy,
   Utensils,
   Wallet,
   type LucideIcon,
@@ -98,6 +99,7 @@ export const ICON_MAP: Record<string, LucideIcon> = {
   calendar: Calendar,
   flame: Flame,
   target: Target,
+  trophy: Trophy,
   journal: NotebookPen,
   note: FileText,
   question: HelpCircle,
@@ -133,7 +135,7 @@ export const ICON_CATEGORIES: IconCategory[] = [
   {
     id: 'default',
     label: 'Domyślne',
-    icons: ['list', 'check', 'calendar', 'flame', 'journal', 'note', 'question', 'target', 'gift', 'cart', 'heart', 'film', 'book', 'grad'],
+    icons: ['list', 'check', 'calendar', 'flame', 'trophy', 'journal', 'note', 'question', 'target', 'gift', 'cart', 'heart', 'film', 'book', 'grad'],
   },
   {
     id: 'productivity',
@@ -317,6 +319,15 @@ export const LIST_TEMPLATES: ListTemplate[] = [
     defaultIcon: 'sparkles',
     features: ['Dni i lata razem', 'Odliczanie do rocznic', 'Oś ważnych dat'],
     category: 'couple',
+  },
+  {
+    kind: 'challenges',
+    title: 'Wyzwania',
+    defaultName: 'Wyzwania',
+    subtitle: 'Jednodniowe i długoterminowe cele dla Was',
+    defaultIcon: 'trophy',
+    features: ['Wyzwania na dziś i do końca roku', 'Rzucanie wyzwań partnerowi', 'Postęp, cele liczbowe i nagrody'],
+    category: 'goals',
   },
 ];
 

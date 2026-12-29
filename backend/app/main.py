@@ -11,6 +11,7 @@ from app.database import AsyncSessionLocal, Base, engine
 from app.models import (  # noqa: F401
     BookItem,
     CalendarEvent,
+    ChallengeItem,
     CoupleMilestone,
     CoupleSettings,
     DateIdea,

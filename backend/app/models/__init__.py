@@ -8,6 +8,7 @@ from app.models.collections import (
     WishlistItem,
 )
 from app.models.couple_extras import (
+    ChallengeItem,
     CoupleMilestone,
     DateIdea,
     ExpenseItem,
@@ -42,6 +43,7 @@ __all__ = [
     "DateIdea",
     "ExpenseItem",
     "CoupleMilestone",
+    "ChallengeItem",
     "PushSubscription",
     "VapidConfig",
 ]

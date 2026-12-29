@@ -95,3 +95,33 @@ class VapidConfig(Base):
     public_key: Mapped[str] = mapped_column(String(256), nullable=False)
     private_key_pem: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ChallengeItem(Base):
+    """Personal, partner-assigned, or couple challenges (one-day, custom deadline, or end-of-year)."""
+
+    __tablename__ = "challenges"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    owner_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    assigned_to_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    list_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    visibility: Mapped[str] = mapped_column(String(16), default="shared", nullable=False)
+
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    emoji: Mapped[str] = mapped_column(String(16), default="🏆", nullable=False)
+    timeframe: Mapped[str] = mapped_column(String(24), default="daily", nullable=False)  # daily | custom | yearly
+    mode: Mapped[str] = mapped_column(String(24), default="couple", nullable=False)  # solo | for_partner | couple
+    due_date: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)  # YYYY-MM-DD
+
+    target_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    current_value: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    step_value: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
+    unit: Mapped[str | None] = mapped_column(String(24), nullable=True)
+
+    reward: Mapped[str | None] = mapped_column(String(180), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -231,3 +231,70 @@ def test_phase5_dates_budget_milestones_and_web_push(tokens_and_client):
     assert c.get("/api/push/status", headers=dev_h).json()["subscribed_devices"] == 1
 
 
+def test_challenges_daily_yearly_and_partner_assignment(tokens_and_client):
+    c, dev_h, partner_h = tokens_and_client
+
+    # Create a custom "Wyzwania" list
+    lst = c.post(
+        "/api/lists",
+        json={"kind": "challenges", "name": "Nasze Wyzwania", "icon": "trophy", "color": "app"},
+        headers=dev_h,
+    )
+    assert lst.status_code == 200
+    list_id = lst.json()["id"]
+
+    # Create a 1-day measurable challenge (5 km walk today) for partner
+    ch1 = c.post(
+        "/api/challenges",
+        json={
+            "title": "Dziś 5 km na pieszo",
+            "emoji": "🚶",
+            "timeframe": "daily",
+            "mode": "for_partner",
+            "due_date": "2026-12-29",
+            "target_value": 5,
+            "step_value": 2.5,
+            "unit": "km",
+            "reward": "Gorąca czekolada",
+            "list_id": list_id,
+        },
+        headers=dev_h,
+    )
+    assert ch1.status_code == 201
+    ch1_id = ch1.json()["id"]
+    assert ch1.json()["completed"] is False
+
+    # Partner sees it and logs progress twice -> auto-completes at 5 km!
+    p_list = c.get("/api/challenges", headers=partner_h).json()
+    assert any(i["id"] == ch1_id for i in p_list)
+
+    step1 = c.patch(f"/api/challenges/{ch1_id}", json={"current_value": 2.5}, headers=partner_h)
+    assert step1.status_code == 200
+    assert step1.json()["completed"] is False
+
+    step2 = c.patch(f"/api/challenges/{ch1_id}", json={"current_value": 5.0}, headers=partner_h)
+    assert step2.status_code == 200
+    assert step2.json()["completed"] is True
+    assert step2.json()["completed_at"] is not None
+
+    # Private solo yearly challenge stays hidden from partner
+    priv = c.post(
+        "/api/challenges",
+        json={
+            "title": "Przeczytać 15 książek do końca roku",
+            "timeframe": "yearly",
+            "mode": "solo",
+            "visibility": "private",
+            "due_date": "2026-12-31",
+            "target_value": 15,
+            "unit": "książek",
+        },
+        headers=dev_h,
+    )
+    assert priv.status_code == 201
+    priv_id = priv.json()["id"]
+    assert all(i["id"] != priv_id for i in c.get("/api/challenges", headers=partner_h).json())
+    assert c.delete(f"/api/challenges/{priv_id}", headers=dev_h).status_code == 200
+
+
+

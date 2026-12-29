@@ -6,6 +6,8 @@ Visibility = Literal["private", "shared"]
 DateKind = Literal["date", "place", "bucket"]
 DateBudget = Literal["free", "€", "€€", "€€€"]
 SplitMode = Literal["half", "personal", "full_other"]
+ChallengeTimeframe = Literal["daily", "custom", "yearly"]
+ChallengeMode = Literal["solo", "for_partner", "couple"]
 
 
 # ─── DATES & BUCKET LIST ──────────────────────────────────────────
@@ -118,3 +120,60 @@ class PushSubscribeIn(BaseModel):
     p256dh: str
     auth: str
     user_agent: str | None = None
+
+
+# ─── CHALLENGES ───────────────────────────────────────────────────
+class ChallengeCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=240)
+    emoji: str = "🏆"
+    timeframe: ChallengeTimeframe = "daily"
+    mode: ChallengeMode = "couple"
+    due_date: str | None = None  # YYYY-MM-DD
+    target_value: float | None = Field(default=None, gt=0)
+    current_value: float = Field(default=0.0, ge=0)
+    step_value: float = Field(default=1.0, gt=0)
+    unit: str | None = None
+    reward: str | None = None
+    notes: str | None = None
+    visibility: Visibility = "shared"
+    list_id: int | None = None
+
+
+class ChallengeUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=240)
+    emoji: str | None = None
+    timeframe: ChallengeTimeframe | None = None
+    mode: ChallengeMode | None = None
+    due_date: str | None = None
+    target_value: float | None = None
+    current_value: float | None = Field(default=None, ge=0)
+    step_value: float | None = Field(default=None, gt=0)
+    unit: str | None = None
+    reward: str | None = None
+    notes: str | None = None
+    visibility: Visibility | None = None
+    completed: bool | None = None
+
+
+class ChallengeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    owner_id: int
+    assigned_to_id: int | None = None
+    list_id: int | None = None
+    visibility: str
+    title: str
+    emoji: str
+    timeframe: str
+    mode: str
+    due_date: str | None
+    target_value: float | None
+    current_value: float
+    step_value: float
+    unit: str | None
+    reward: str | None
+    notes: str | None
+    completed: bool
+    completed_at: datetime | None
+    created_at: datetime

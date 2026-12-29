@@ -21,6 +21,7 @@ ListKind = Literal[
     "dates",
     "budget",
     "couple",
+    "challenges",
 ]
 
 

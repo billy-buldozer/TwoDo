@@ -18,6 +18,7 @@ import {
 import {
   booksApi,
   calendarApi,
+  challengesApi,
   datesApi,
   expensesApi,
   giftCalendarsApi,
@@ -40,6 +41,7 @@ import { applyGlobalTheme, getAccentCssVars, ICON_MAP, type ListTemplate } from 
 import type {
   BookItem,
   CalendarEvent,
+  ChallengeItem,
   CoupleMilestone,
   DateIdea,
   ExpenseItem,
@@ -65,6 +67,7 @@ import type { WsStatus } from '../hooks/useSyncSocket';
 import { BooksView } from './BooksView';
 import { BudgetView } from './BudgetView';
 import { CalendarView } from './CalendarView';
+import { ChallengesView } from './ChallengesView';
 import { CoupleHubView } from './CoupleHubView';
 import { DatesView } from './DatesView';
 import { GiftCalendarView } from './GiftCalendarView';
@@ -148,10 +151,11 @@ export function AppShell({
   const [dateIdeas, setDateIdeas] = useState<DateIdea[]>([]);
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
   const [milestones, setMilestones] = useState<CoupleMilestone[]>([]);
+  const [challenges, setChallenges] = useState<ChallengeItem[]>([]);
 
   const refreshData = useCallback(async () => {
     try {
-      const [ul, pr, t, g, e, h, st, r, p, b, w, wl, nt, jr, q, gc, dt, ex, ms] = await Promise.all([
+      const [ul, pr, t, g, e, h, st, r, p, b, w, wl, nt, jr, q, gc, dt, ex, ms, ch] = await Promise.all([
         listsApi.list(),
         preferencesApi.get(),
         tasksApi.list(),
@@ -171,6 +175,7 @@ export function AppShell({
         datesApi.list(),
         expensesApi.list(),
         milestonesApi.list(),
+        challengesApi.list(),
       ]);
       setUserLists(ul);
       setPrefs(pr);
@@ -192,6 +197,7 @@ export function AppShell({
       setDateIdeas(dt);
       setExpenses(ex);
       setMilestones(ms);
+      setChallenges(ch);
     } catch {
       // keep current UI state on transient failure
     }
@@ -397,6 +403,17 @@ export function AppShell({
             subtitle: `${pluralPl(daysTogether, 'dzień', 'dni', 'dni')} razem 💕 • ${pluralPl(milestones.length, 'ważna data', 'ważne daty', 'ważnych dat')}`,
             pct: 100,
           };
+        case 'challenges': {
+          const scoped = scopeByList(challenges, list);
+          const done = scoped.filter((c) => c.completed).length;
+          const active = scoped.length - done;
+          return {
+            subtitle: scoped.length
+              ? `${pluralPl(active, 'aktywne wyzwanie', 'aktywne wyzwania', 'aktywnych wyzwań')} • ${done} zaliczonych`
+              : 'Wyznacz pierwsze wyzwanie',
+            pct: scoped.length ? Math.round((done / scoped.length) * 100) : 0,
+          };
+        }
       }
     },
     [
@@ -421,6 +438,7 @@ export function AppShell({
       expenses,
       daysTogether,
       milestones.length,
+      challenges,
     ],
   );
 
@@ -663,7 +681,56 @@ export function AppShell({
           );
         })()}
 
-        {!['daily_tasks', 'checklist', 'groceries', 'habits', 'couple', 'events', 'pwr', 'budget'].includes(list.kind) && (
+        {list.kind === 'challenges' && (() => {
+          const open = scopeByList(challenges, list).filter((c) => !c.completed).slice(0, 4);
+          if (open.length === 0) {
+            return <p className="text-xs text-[#9CA3AF] px-1">Brak aktywnych wyzwań — otwórz listę, aby dodać.</p>;
+          }
+          return (
+            <div className="space-y-1.5">
+              {open.map((ch) => (
+                <div
+                  key={ch.id}
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#F6F7FB]"
+                >
+                  <button
+                    onClick={async () => {
+                      await challengesApi.update(ch.id, { completed: true });
+                      refreshData();
+                    }}
+                    className="flex items-center gap-2.5 min-w-0 text-left flex-1 cursor-pointer"
+                  >
+                    <span className="w-5 h-5 rounded-full border-2 border-[#3B6EF6]/60 bg-white shrink-0" />
+                    <span className="text-sm font-medium text-[#111827] truncate">
+                      {ch.emoji} {ch.title}
+                    </span>
+                  </button>
+                  {ch.target_value !== null ? (
+                    <button
+                      onClick={async () => {
+                        await challengesApi.update(ch.id, {
+                          current_value: Number((ch.current_value + ch.step_value).toFixed(2)),
+                        });
+                        refreshData();
+                      }}
+                      className="px-2.5 py-1 rounded-full bg-[#DCE8FD] text-[#2554D6] text-[11px] font-bold shrink-0 cursor-pointer"
+                    >
+                      {ch.current_value}/{ch.target_value} {ch.unit || ''} +
+                    </button>
+                  ) : (
+                    ch.due_date === todayISO && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold shrink-0">
+                        ⚡ Dziś
+                      </span>
+                    )
+                  )}
+                </div>
+              ))}
+            </div>
+          );
+        })()}
+
+        {!['daily_tasks', 'checklist', 'groceries', 'habits', 'couple', 'events', 'pwr', 'budget', 'challenges'].includes(list.kind) && (
           <div className="flex items-center gap-3 pt-0.5">
             <ProgressRing value={summary.pct} size={42} strokeWidth={4}>
               <span className="text-[10px] font-bold text-[#3B6EF6]">{summary.pct}%</span>
@@ -896,6 +963,20 @@ export function AppShell({
             user={me.user}
             partner={me.partner}
             milestones={scopeByList(milestones, list)}
+            onRefresh={refreshData}
+            onBack={goHome}
+            onEditList={openEdit}
+          />
+        );
+        break;
+      case 'challenges':
+        content = (
+          <ChallengesView
+            listId={list.id}
+            listTitle={list.name}
+            items={scopeByList(challenges, list)}
+            user={me.user}
+            partner={me.partner}
             onRefresh={refreshData}
             onBack={goHome}
             onEditList={openEdit}

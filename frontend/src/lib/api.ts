@@ -2,6 +2,9 @@ import type {
   BookItem,
   BookStatus,
   CalendarEvent,
+  ChallengeItem,
+  ChallengeMode,
+  ChallengeTimeframe,
   CoupleMilestone,
   CoupleSettings,
   DateBudget,
@@ -590,4 +593,42 @@ export const pushApi = {
   subscribe: (payload: { endpoint: string; p256dh: string; auth: string; user_agent?: string }) =>
     request<{ ok: boolean }>('/api/push/subscribe', { method: 'POST', body: JSON.stringify(payload) }),
   test: () => request<{ sent: number; total?: number; errors?: string[] }>('/api/push/test', { method: 'POST' }),
+};
+
+export const challengesApi = {
+  list: () => request<ChallengeItem[]>('/api/challenges'),
+  create: (payload: {
+    title: string;
+    emoji?: string;
+    timeframe?: ChallengeTimeframe;
+    mode?: ChallengeMode;
+    due_date?: string | null;
+    target_value?: number | null;
+    current_value?: number;
+    step_value?: number;
+    unit?: string | null;
+    reward?: string | null;
+    notes?: string | null;
+    visibility?: Visibility;
+    list_id?: number | null;
+  }) => request<ChallengeItem>('/api/challenges', { method: 'POST', body: JSON.stringify(payload) }),
+  update: (
+    id: number,
+    payload: Partial<{
+      title: string;
+      emoji: string;
+      timeframe: ChallengeTimeframe;
+      mode: ChallengeMode;
+      due_date: string | null;
+      target_value: number | null;
+      current_value: number;
+      step_value: number;
+      unit: string | null;
+      reward: string | null;
+      notes: string | null;
+      visibility: Visibility;
+      completed: boolean;
+    }>,
+  ) => request<ChallengeItem>(`/api/challenges/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  remove: (id: number) => request<{ ok: boolean }>(`/api/challenges/${id}`, { method: 'DELETE' }),
 };
