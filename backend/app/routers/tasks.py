@@ -10,6 +10,7 @@ from app.models.planner import TaskItem
 from app.models.user import User
 from app.schemas.planner import TaskCreate, TaskOut, TaskUpdate
 from app.services.auth import get_current_user
+from app.services.push import notify_partner_push
 from app.services.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
@@ -68,6 +69,13 @@ async def create_task(
     await db.commit()
     await db.refresh(item)
     await _notify_task_change(item.visibility, current_user.id, "created", item.id)
+    if item.visibility == "shared":
+        await notify_partner_push(
+            db,
+            current_user,
+            title="TwoDo ✅ Nowe wspólne zadanie",
+            body=f"{current_user.display_name} dodał(a): {item.title}",
+        )
     return TaskOut.model_validate(item)
 
 
@@ -85,6 +93,7 @@ async def update_task(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Brak dostępu do prywatnego zadania.")
 
     prev_visibility = item.visibility
+    was_completed = item.completed
     data = payload.model_dump(exclude_unset=True)
 
     if "title" in data and data["title"] is not None:
@@ -117,6 +126,13 @@ async def update_task(
 
     notify_vis = "shared" if ("shared" in (prev_visibility, item.visibility)) else "private"
     await _notify_task_change(notify_vis, item.owner_id, "updated", item.id)
+    if not was_completed and item.completed and item.visibility == "shared":
+        await notify_partner_push(
+            db,
+            current_user,
+            title="TwoDo 🎉 Zadanie ukończone",
+            body=f"{current_user.display_name} odhaczył(a): {item.title}",
+        )
     return TaskOut.model_validate(item)
 
 

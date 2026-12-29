@@ -627,6 +627,22 @@ export function CalendarView({
               </div>
 
               <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#6B7280]">Przypomnienie Push</span>
+                <select
+                  value={reminderMinutes}
+                  onChange={(e) => setReminderMinutes(Number(e.target.value))}
+                  className="text-xs font-semibold text-[#3B6EF6] bg-[#EBF2FF] px-2.5 py-1.5 rounded-xl"
+                >
+                  <option value={0}>Brak</option>
+                  <option value={15}>15 min przed</option>
+                  <option value={30}>30 min przed</option>
+                  <option value={60}>1 godz. przed</option>
+                  <option value={120}>2 godz. przed</option>
+                  <option value={1440}>1 dzień przed</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[#6B7280]">Kategoria</span>
                 <select
                   value={category}

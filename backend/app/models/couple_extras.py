@@ -97,6 +97,16 @@ class VapidConfig(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class PushDeliveryLog(Base):
+    """Deduplication log for scheduled Web Push notifications (daily summaries & calendar reminders)."""
+
+    __tablename__ = "push_delivery_log"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    dedupe_key: Mapped[str] = mapped_column(String(160), nullable=False, unique=True, index=True)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
 class ChallengeItem(Base):
     """Personal, partner-assigned, or couple challenges (one-day, custom deadline, or end-of-year)."""
 

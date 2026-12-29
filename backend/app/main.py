@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from app.models import (  # noqa: F401
     JournalEntry,
     KissEvent,
     NoteItem,
+    PushDeliveryLog,
     PushSubscription,
     PwrAcademicCalendar,
     PwrItem,
@@ -37,6 +39,7 @@ from app.models import (  # noqa: F401
     WishlistItem,
 )
 from app.routers import auth, calendar, collections, couple_extras, groceries, habits, lists, paywall, pwr, tasks, ws
+from app.services.push_scheduler import push_scheduler_loop
 from app.services.seed import seed_initial_data
 
 settings = get_settings()
@@ -78,7 +81,15 @@ async def lifespan(_app: FastAPI):
         await _ensure_new_columns(conn)
     async with AsyncSessionLocal() as db:
         await seed_initial_data(db)
-    yield
+    scheduler_task = asyncio.create_task(push_scheduler_loop())
+    try:
+        yield
+    finally:
+        scheduler_task.cancel()
+        try:
+            await scheduler_task
+        except asyncio.CancelledError:
+            pass
 
 
 app = FastAPI(title="TwoDo API", version="0.1.0", lifespan=lifespan)

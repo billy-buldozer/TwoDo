@@ -12,6 +12,7 @@ from app.models.couple_extras import (
     CoupleMilestone,
     DateIdea,
     ExpenseItem,
+    PushDeliveryLog,
     PushSubscription,
     VapidConfig,
 )
@@ -44,6 +45,7 @@ __all__ = [
     "ExpenseItem",
     "CoupleMilestone",
     "ChallengeItem",
+    "PushDeliveryLog",
     "PushSubscription",
     "VapidConfig",
 ]

@@ -12,6 +12,7 @@ from app.models.planner import CalendarEvent
 from app.models.user import User
 from app.schemas.planner import EventCreate, EventOut, EventUpdate, FreeSlotOut
 from app.services.auth import get_current_user
+from app.services.push import notify_partner_push
 from app.services.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
@@ -247,8 +248,21 @@ async def create_event(
     await db.commit()
     await db.refresh(ev)
     await _notify_calendar_change(ev.visibility, current_user.id, "created", ev.id)
+    local_start = _ensure_utc(ev.start_at).astimezone(LOCAL_TZ)
+    if ev.visibility == "shared":
+        when_label = (
+            f"{local_start.strftime('%d.%m')} (cały dzień)"
+            if ev.all_day
+            else local_start.strftime("%d.%m o %H:%M")
+        )
+        await notify_partner_push(
+            db,
+            current_user,
+            title="TwoDo 📅 Nowe wspólne wydarzenie",
+            body=f"{current_user.display_name} dodał(a): {ev.title} • {when_label}",
+        )
     out = EventOut.model_validate(ev)
-    out.occurrence_date = _ensure_utc(ev.start_at).astimezone(LOCAL_TZ).date().isoformat()
+    out.occurrence_date = local_start.date().isoformat()
     return out
 
 

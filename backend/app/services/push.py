@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import json
 import logging
@@ -8,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.couple_extras import PushSubscription, VapidConfig
+from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +74,8 @@ async def send_push_to_user_detailed(
 
     for sub in subs:
         try:
-            webpush(
+            await asyncio.to_thread(
+                webpush,
                 subscription_info={
                     "endpoint": sub.endpoint,
                     "keys": {"p256dh": sub.p256dh, "auth": sub.auth},
@@ -117,3 +120,17 @@ async def send_push_to_user(
     """Send Web Push notification to all subscribed devices of a given user. Returns count sent."""
     sent, _, _ = await send_push_to_user_detailed(db, user_id, title, body, url=url)
     return sent
+
+
+async def notify_partner_push(
+    db: AsyncSession,
+    actor: User,
+    title: str,
+    body: str,
+    url: str = "/",
+) -> int:
+    """Send a Web Push notification to the other account (partner), if one exists."""
+    partner = (await db.execute(select(User).where(User.id != actor.id).limit(1))).scalar_one_or_none()
+    if not partner:
+        return 0
+    return await send_push_to_user(db, partner.id, title=title, body=body, url=url)

@@ -22,7 +22,7 @@ from app.schemas.couple_extras import (
     PushSubscribeIn,
 )
 from app.services.auth import get_current_user
-from app.services.push import get_or_create_vapid, send_push_to_user, send_push_to_user_detailed
+from app.services.push import get_or_create_vapid, notify_partner_push, send_push_to_user, send_push_to_user_detailed
 from app.services.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api", tags=["couple-extras-and-push"])
@@ -61,6 +61,13 @@ async def create_date(
     await db.commit()
     await db.refresh(item)
     await ws_manager.broadcast({"type": "collections.changed", "payload": {"kind": "dates"}})
+    if item.visibility == "shared":
+        await notify_partner_push(
+            db,
+            user,
+            title="TwoDo 💕 Nowy pomysł na randkę",
+            body=f"{user.display_name} dodał(a): {item.title}",
+        )
     return item
 
 
@@ -127,6 +134,13 @@ async def create_expense(
     await db.commit()
     await db.refresh(item)
     await ws_manager.broadcast({"type": "collections.changed", "payload": {"kind": "expenses"}})
+    if item.visibility == "shared":
+        await notify_partner_push(
+            db,
+            user,
+            title="TwoDo 💸 Nowy wspólny wydatek",
+            body=f"{user.display_name}: {item.title} ({item.amount:g} {item.currency})",
+        )
     return item
 
 

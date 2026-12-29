@@ -297,4 +297,68 @@ def test_challenges_daily_yearly_and_partner_assignment(tokens_and_client):
     assert c.delete(f"/api/challenges/{priv_id}", headers=dev_h).status_code == 200
 
 
+def test_push_scheduler_daily_summary_and_calendar_reminders(tokens_and_client, monkeypatch):
+    import asyncio
+    from datetime import datetime, timezone
+
+    from app.database import AsyncSessionLocal
+    from app.services import push_scheduler
+
+    c, dev_h, _ = tokens_and_client
+
+    # Ensure dev has a push subscription and daily summary at 08:30
+    c.post(
+        "/api/push/subscribe",
+        json={"endpoint": "https://push.example.test/sub/sched", "p256dh": "abc", "auth": "def"},
+        headers=dev_h,
+    )
+    c.patch(
+        "/api/preferences",
+        json={"daily_summary_enabled": True, "daily_summary_time": "08:30"},
+        headers=dev_h,
+    )
+    # Create an event on 2026-12-30 at 09:00 CET (+01:00) with 60 min reminder
+    ev = c.post(
+        "/api/calendar/events",
+        json={
+            "title": "Poranna kawa z Madziulą",
+            "visibility": "shared",
+            "category": "date",
+            "color": "blush",
+            "start_at": "2026-12-30T09:00:00+01:00",
+            "end_at": "2026-12-30T10:00:00+01:00",
+            "reminder_minutes": 60,
+        },
+        headers=dev_h,
+    )
+    assert ev.status_code == 201
+
+    delivered: list[tuple[int, str, str]] = []
+
+    async def _fake_send(_db, user_id: int, title: str, body: str, url: str = "/") -> int:
+        delivered.append((user_id, title, body))
+        return 1
+
+    monkeypatch.setattr(push_scheduler, "send_push_to_user", _fake_send)
+
+    # Tick at 08:35 CET (07:35 UTC) -> fires BOTH 08:30 Daily Summary AND 60-min reminder for 09:00 event
+    tick_time = datetime(2026, 12, 30, 7, 35, 0, tzinfo=timezone.utc)
+
+    async def _run():
+        async with AsyncSessionLocal() as db:
+            first = await push_scheduler.run_scheduler_tick(db, now_utc=tick_time)
+            second = await push_scheduler.run_scheduler_tick(db, now_utc=tick_time)
+            return first, second
+
+    first, second = asyncio.run(_run())
+    assert first["daily_summaries"] >= 1
+    assert first["calendar_reminders"] >= 1
+    # Second tick at the same time must NOT duplicate notifications
+    assert second["daily_summaries"] == 0
+    assert second["calendar_reminders"] == 0
+    assert any("Dzień dobry" in t for _, t, _ in delivered)
+    assert any("Poranna kawa z Madziulą" in t for _, t, _ in delivered)
+
+
+
 

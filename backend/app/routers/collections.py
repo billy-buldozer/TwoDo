@@ -38,6 +38,7 @@ from app.schemas.collections import (
     WishlistUpdate,
 )
 from app.services.auth import get_current_user
+from app.services.push import notify_partner_push
 from app.services.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api", tags=["collections"])
@@ -314,6 +315,13 @@ async def create_note(
     await db.commit()
     await db.refresh(note)
     await ws_manager.broadcast({"type": "collections.changed", "payload": {"kind": "notes"}})
+    if note.visibility == "shared":
+        await notify_partner_push(
+            db,
+            user,
+            title="TwoDo 📝 Nowa wspólna notatka",
+            body=f"{user.display_name}: {note.title}",
+        )
     return note
 
 
@@ -429,6 +437,13 @@ async def create_question(
     await db.commit()
     await db.refresh(q)
     await ws_manager.broadcast({"type": "collections.changed", "payload": {"kind": "questions"}})
+    if q.visibility == "shared":
+        await notify_partner_push(
+            db,
+            user,
+            title="TwoDo ❓ Nowe pytanie dla Was",
+            body=f"{user.display_name} pyta: {q.prompt[:120]}",
+        )
     return q
 
 
@@ -456,6 +471,13 @@ async def answer_question(
     await db.commit()
     await db.refresh(q)
     await ws_manager.broadcast({"type": "collections.changed", "payload": {"kind": "questions"}})
+    if q.visibility == "shared" and payload.text.strip():
+        await notify_partner_push(
+            db,
+            user,
+            title=f"TwoDo 💬 {user.display_name} odpowiedział(a) na pytanie",
+            body=f"„{q.prompt[:100]}”",
+        )
     return q
 
 
@@ -525,6 +547,13 @@ async def create_gift_calendar(
     await db.commit()
     await db.refresh(cal)
     await ws_manager.broadcast({"type": "collections.changed", "payload": {"kind": "gift_calendars"}})
+    if cal.visibility == "shared":
+        await notify_partner_push(
+            db,
+            user,
+            title="TwoDo 🎁 Kalendarz niespodzianek!",
+            body=f"{user.display_name} przygotował(a) dla Ciebie: {cal.title}",
+        )
     return cal
 
 
