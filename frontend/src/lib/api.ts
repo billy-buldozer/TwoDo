@@ -589,5 +589,5 @@ export const pushApi = {
   status: () => request<{ subscribed_devices: number }>('/api/push/status'),
   subscribe: (payload: { endpoint: string; p256dh: string; auth: string; user_agent?: string }) =>
     request<{ ok: boolean }>('/api/push/subscribe', { method: 'POST', body: JSON.stringify(payload) }),
-  test: () => request<{ sent: number }>('/api/push/test', { method: 'POST' }),
+  test: () => request<{ sent: number; total?: number; errors?: string[] }>('/api/push/test', { method: 'POST' }),
 };

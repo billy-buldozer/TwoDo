@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { authApi, paywallApi, preferencesApi, pushApi } from '../lib/api';
+import { pluralPl } from '../lib/pastels';
 import { applyGlobalTheme, THEME_PRESETS } from '../lib/theme';
 import type {
   AppearanceMode,
@@ -152,11 +153,18 @@ export function SettingsModal({
     setPushMsg(null);
     try {
       const res = await pushApi.test();
-      setPushMsg(
-        res.sent > 0
-          ? `Wysłano testowe powiadomienie na ${res.sent} urz.! 🔔`
-          : 'Najpierw kliknij „Uprawnienia powiadomień” powyżej.',
-      );
+      if (res.sent > 0) {
+        setPushMsg(`Wysłano testowe powiadomienie na ${pluralPl(res.sent, 'urządzenie', 'urządzenia', 'urządzeń')}! 🔔`);
+      } else if ((res.total ?? 0) === 0) {
+        setPushDevices(0);
+        setPushMsg('Najpierw kliknij „Uprawnienia powiadomień” powyżej.');
+      } else {
+        const st = await pushApi.status().catch(() => null);
+        if (st) setPushDevices(st.subscribed_devices);
+        setPushMsg(res.errors?.[0] || 'Nie udało się wysłać powiadomienia — spróbuj ponownie włączyć uprawnienia.');
+      }
+    } catch (err) {
+      setPushMsg(err instanceof Error ? err.message : 'Błąd podczas wysyłania testowego powiadomienia.');
     } finally {
       setPushBusy(false);
     }

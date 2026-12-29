@@ -39,30 +39,36 @@ async def get_or_create_vapid(db: AsyncSession) -> VapidConfig:
     return cfg
 
 
-async def send_push_to_user(
+async def send_push_to_user_detailed(
     db: AsyncSession,
     user_id: int,
     title: str,
     body: str,
     url: str = "/",
-) -> int:
-    """Send Web Push notification to all subscribed devices of a given user. Returns count sent."""
+) -> tuple[int, int, list[str]]:
+    """Send Web Push notification to all subscribed devices of a given user. Returns (sent, total, errors)."""
     try:
+        from py_vapid import Vapid
         from pywebpush import WebPushException, webpush
     except ImportError:
         logger.warning("pywebpush not installed; skipping push notification")
-        return 0
+        return 0, 0, ["pywebpush nie jest zainstalowany na serwerze."]
 
     subs = (
         await db.execute(select(PushSubscription).where(PushSubscription.user_id == user_id))
     ).scalars().all()
     if not subs:
-        return 0
+        return 0, 0, []
 
     vapid = await get_or_create_vapid(db)
+    # pywebpush's Vapid.from_string fails on PKCS8 PEM ("-----BEGIN PRIVATE KEY-----");
+    # Vapid.from_pem loads PKCS8 & EC PEM cleanly and passes directly as a Vapid instance.
+    vapid_key = Vapid.from_pem(vapid.private_key_pem.encode("utf-8"))
+
     payload = json.dumps({"title": title, "body": body, "url": url})
     sent = 0
     stale_ids: list[int] = []
+    errors: list[str] = []
 
     for sub in subs:
         try:
@@ -72,19 +78,24 @@ async def send_push_to_user(
                     "keys": {"p256dh": sub.p256dh, "auth": sub.auth},
                 },
                 data=payload,
-                vapid_private_key=vapid.private_key_pem,
-                vapid_claims={"sub": "mailto:twodo@local.app"},
+                vapid_private_key=vapid_key,
+                vapid_claims={"sub": "mailto:twodo@twodo.app"},
+                headers={"Urgency": "high"},
                 ttl=3600,
+                timeout=15,
             )
             sent += 1
         except WebPushException as exc:
             status_code = getattr(getattr(exc, "response", None), "status_code", None)
             if status_code in (404, 410):
                 stale_ids.append(sub.id)
+                errors.append("Subskrypcja wygasła — kliknij ponownie „Uprawnienia powiadomień”.")
             else:
                 logger.warning("WebPush failed for sub %s: %s", sub.id, exc)
+                errors.append(f"Błąd wysyłki (HTTP {status_code or '?'})")
         except Exception as exc:
             logger.warning("WebPush unexpected error: %s", exc)
+            errors.append(str(exc)[:180])
 
     if stale_ids:
         for sid in stale_ids:
@@ -93,4 +104,16 @@ async def send_push_to_user(
                 await db.delete(obj)
         await db.commit()
 
+    return sent, len(subs), errors
+
+
+async def send_push_to_user(
+    db: AsyncSession,
+    user_id: int,
+    title: str,
+    body: str,
+    url: str = "/",
+) -> int:
+    """Send Web Push notification to all subscribed devices of a given user. Returns count sent."""
+    sent, _, _ = await send_push_to_user_detailed(db, user_id, title, body, url=url)
     return sent

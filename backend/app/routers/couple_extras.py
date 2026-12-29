@@ -19,7 +19,7 @@ from app.schemas.couple_extras import (
     PushSubscribeIn,
 )
 from app.services.auth import get_current_user
-from app.services.push import get_or_create_vapid, send_push_to_user
+from app.services.push import get_or_create_vapid, send_push_to_user_detailed
 from app.services.ws_manager import ws_manager
 
 router = APIRouter(prefix="/api", tags=["couple-extras-and-push"])
@@ -273,10 +273,10 @@ async def test_push(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    sent = await send_push_to_user(
+    sent, total, errors = await send_push_to_user_detailed(
         db,
         user.id,
         title="TwoDo 💕",
         body=f"Hej {user.display_name}! Powiadomienia Web Push działają idealnie!",
     )
-    return {"sent": sent}
+    return {"sent": sent, "total": total, "errors": errors}
