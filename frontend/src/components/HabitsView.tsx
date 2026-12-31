@@ -821,6 +821,8 @@ export function HabitsView({
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <input
                     type="number"
+                    inputMode="numeric"
+                    step="any"
                     min="1"
                     value={hTarget}
                     onChange={(e) => setHTarget(e.target.value)}
@@ -860,6 +862,8 @@ export function HabitsView({
               {hVisibility === 'shared' && (
                 <input
                   type="number"
+                  inputMode="numeric"
+                  step="1"
                   min="1"
                   value={hChallengeDays}
                   onChange={(e) => setHChallengeDays(e.target.value)}
@@ -941,6 +945,8 @@ export function HabitsView({
                     <label className="text-[10px] font-semibold text-[#6B7280]">Cel</label>
                     <input
                       type="number"
+                      inputMode="numeric"
+                      step="any"
                       min="1"
                       value={rTargetVal}
                       onChange={(e) => setRTargetVal(e.target.value)}
@@ -951,6 +957,8 @@ export function HabitsView({
                     <label className="text-[10px] font-semibold text-[#6B7280]">Krok (+)</label>
                     <input
                       type="number"
+                      inputMode="numeric"
+                      step="any"
                       min="1"
                       value={rStepVal}
                       onChange={(e) => setRStepVal(e.target.value)}

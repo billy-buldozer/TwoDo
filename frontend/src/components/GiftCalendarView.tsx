@@ -521,6 +521,8 @@ export function GiftCalendarView({
                   <label className="text-[11px] font-semibold text-[#6B7280]">Liczba dni (1–31)</label>
                   <input
                     type="number"
+                    inputMode="numeric"
+                    step="1"
                     min="1"
                     max="31"
                     value={cDays}

@@ -367,6 +367,8 @@ export function ListInfoModal({
                   <label className="text-[11px] font-semibold text-[#6B7280]">Rok</label>
                   <input
                     type="number"
+                    inputMode="numeric"
+                    step="1"
                     value={targetYear}
                     onChange={(e) => setTargetYear(e.target.value)}
                     className="w-full mt-1 px-3 py-2 rounded-xl bg-[#F6F7FB] text-sm font-bold"

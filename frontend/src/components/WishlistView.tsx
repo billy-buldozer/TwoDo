@@ -96,7 +96,7 @@ export function WishlistView({ listId, listTitle, items, user, partner, onRefres
     if (!title.trim()) return;
     const payload = {
       title: title.trim(),
-      price: price ? Number(price) : null,
+      price: price ? Number(price.replace(',', '.')) || null : null,
       currency,
       photo_url: photoUrl.trim() || null,
       link: link.trim() || null,
@@ -344,7 +344,9 @@ export function WishlistView({ listId, listTitle, items, user, partner, onRefres
               <p className="text-xs font-semibold text-[#6B7280]">Cena i waluta</p>
               <input
                 type="number"
-                step="0.01"
+                inputMode="decimal"
+                step="any"
+                min="0"
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
                 placeholder="120"
@@ -399,6 +401,8 @@ export function WishlistView({ listId, listTitle, items, user, partner, onRefres
               </div>
               <input
                 type="number"
+                inputMode="numeric"
+                step="1"
                 min="0"
                 max="365"
                 value={waitDays}

@@ -468,6 +468,8 @@ export function WatchlistView({ listId, listTitle, items, onRefresh, onBack, onE
                   <span className="text-xs font-semibold text-[#6B7280]">Liczba sezonów</span>
                   <input
                     type="number"
+                    inputMode="numeric"
+                    step="1"
                     min="1"
                     max="40"
                     value={totalSeasons}

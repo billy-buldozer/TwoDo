@@ -171,8 +171,8 @@ export function ChallengesView({
     if (!title.trim()) return;
     setSaving(true);
     try {
-      const parsedTarget = hasTarget ? Math.max(0.1, Number(targetValue) || 1) : null;
-      const parsedStep = Math.max(0.1, Number(stepValue) || 1);
+      const parsedTarget = hasTarget ? Math.max(0.01, Number(targetValue.replace(',', '.')) || 1) : null;
+      const parsedStep = Math.max(0.01, Number(stepValue.replace(',', '.')) || 1);
       const payload = {
         title: title.trim(),
         emoji,
@@ -571,8 +571,9 @@ export function ChallengesView({
                         <label className="text-[10px] font-semibold text-[#6B7280]">Cel</label>
                         <input
                           type="number"
-                          step="0.5"
-                          min="0.1"
+                          inputMode="decimal"
+                          step="any"
+                          min="0"
                           value={targetValue}
                           onChange={(e) => setTargetValue(e.target.value)}
                           className="w-full mt-0.5 px-2.5 py-2 rounded-xl bg-[#F6F7FB] text-sm font-bold text-[#111827]"
@@ -582,8 +583,9 @@ export function ChallengesView({
                         <label className="text-[10px] font-semibold text-[#6B7280]">Krok (+)</label>
                         <input
                           type="number"
-                          step="0.5"
-                          min="0.1"
+                          inputMode="decimal"
+                          step="any"
+                          min="0"
                           value={stepValue}
                           onChange={(e) => setStepValue(e.target.value)}
                           className="w-full mt-0.5 px-2.5 py-2 rounded-xl bg-[#F6F7FB] text-sm font-bold text-[#111827]"

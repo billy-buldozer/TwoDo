@@ -89,7 +89,7 @@ export function GroceriesView({
     try {
       const payload = {
         name: name.trim(),
-        quantity: Math.max(0.1, Number(quantity) || 1),
+        quantity: Math.max(0.01, Number(quantity.replace(',', '.')) || 1),
         unit,
         category,
         notes: notes.trim() || null,
@@ -283,8 +283,9 @@ export function GroceriesView({
               <p className="text-xs font-semibold text-[#6B7280]">Ilość i jednostka</p>
               <input
                 type="number"
-                step="0.1"
-                min="0.1"
+                inputMode="decimal"
+                step="any"
+                min="0"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-full bg-[#F6F7FB] text-center text-base font-bold text-[#111827]"

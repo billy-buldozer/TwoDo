@@ -88,7 +88,7 @@ export function BudgetView({
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
-    const num = Number(amount);
+    const num = Number(amount.replace(',', '.'));
     if (!title.trim() || !num || num <= 0) return;
     await expensesApi.create({
       title: title.trim(),
@@ -281,8 +281,9 @@ export function BudgetView({
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="number"
-                  step="0.01"
-                  min="0.01"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
                   required
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
